@@ -7,7 +7,7 @@ Chat em Next.js com streaming, Canvas editável, histórico local, espaços de t
 Requer Node.js 20.9 ou superior e npm.
 
 ~~~powershell
-npm.cmd ci
+npm.cmd ci 
 Copy-Item .env.example .env.local
 npm.cmd run dev
 ~~~
