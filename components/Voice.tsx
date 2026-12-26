@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Pause, Play } from 'lucide-react';
 import type { Preferences } from '../lib/types';
+import { synthesize } from '../lib/browser-voice';
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -26,7 +27,7 @@ export function Microphone({ language, onText, onNotice }: { language: string; o
   }
   return <button className="attach-button" title={listening ? 'Parar microfone' : 'Transcrever voz'} aria-label={listening ? 'Parar microfone' : 'Transcrever voz'} onClick={toggle}>{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button>;
 }
-export function ReadAloud({ text, prefs, onNotice }: { text: string; prefs: Preferences; onNotice: (s: string) => void }) {
+export function ReadAloud({ text, prefs, onNotice, label }: { text: string; prefs: Preferences; onNotice: (s: string) => void; label?: string }) {
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
   const audio = useRef<HTMLAudioElement | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -40,9 +41,9 @@ export function ReadAloud({ text, prefs, onNotice }: { text: string; prefs: Pref
     if (state === 'paused' && audio.current) { try { await audio.current.play(); setState('playing'); } catch { setState('idle'); } return; }
     const controller = new AbortController(); abort.current = controller;
     const chunks: string[] = []; let remaining = text.trim();
-    while (remaining.length > 4000) {
-      const space = remaining.lastIndexOf(' ', 3900);
-      const cut = space > 0 ? space : 3900;
+    while (remaining.length > 320) {
+      const space = remaining.lastIndexOf(' ', 300);
+      const cut = space > 0 ? space : 300;
       chunks.push(remaining.slice(0, cut)); remaining = remaining.slice(cut).trim();
     }
     if (remaining) chunks.push(remaining);
@@ -51,16 +52,14 @@ export function ReadAloud({ text, prefs, onNotice }: { text: string; prefs: Pref
       if (index >= chunks.length) { setState('idle'); return; }
       setState('loading');
       try {
-        const response = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: chunks[index], voice: prefs.voice || (prefs.language === 'en' ? 'af_heart' : 'pf_dora'), speed: prefs.rate || 1 }), signal: controller.signal });
-        if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Voz neural indisponível.'); }
-        const blob = await response.blob();
+        const blob = await synthesize(chunks[index], prefs.voice || (prefs.language === 'en' ? 'af_heart' : 'pf_dora'), prefs.rate || 1, controller.signal);
         if (url.current) URL.revokeObjectURL(url.current);
         url.current = URL.createObjectURL(blob);
         const player = new Audio(url.current); audio.current = player; player.volume = prefs.volume ?? 1;
         player.onended = () => { void playChunk(index + 1); };
         player.onerror = () => { setState('idle'); onNotice('Não foi possível reproduzir o áudio.'); };
-        await player.play(); setState('playing');
+        try { await player.play(); setState('playing'); }
+        catch { setState('paused'); onNotice('Áudio pronto. Clique em reproduzir para ouvir.'); }
       } catch (error) {
         setState('idle');
         if (!controller.signal.aborted) onNotice(error instanceof Error ? error.message : 'Voz neural indisponível.');
@@ -68,7 +67,7 @@ export function ReadAloud({ text, prefs, onNotice }: { text: string; prefs: Pref
     }
     await playChunk(0);
   }
-  return <button title={state === 'playing' ? 'Pausar leitura' : state === 'loading' ? 'Gerando voz' : 'Ler com voz neural'}
+  return <button title={state === 'playing' ? 'Pausar leitura' : state === 'loading' ? 'Preparando voz neural' : 'Ler com voz neural'}
     aria-label={state === 'playing' ? 'Pausar leitura' : 'Ler com voz neural'} onClick={toggle} disabled={state === 'loading'}>
-    {state === 'playing' ? <Pause size={15}/> : <Play size={15}/>}</button>;
+    {state === 'playing' ? <Pause size={15}/> : <Play size={15}/>} {label && (state === 'loading' ? 'Preparando...' : label)}</button>;
 }

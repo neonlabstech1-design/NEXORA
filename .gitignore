@@ -7,3 +7,4 @@ work/
 .nexora-data/
 .venv/
 __pycache__/
+public/voice-assets/

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ArrowLeft, AudioLines, BookOpen, Database, FileText, Keyboard, Monitor, Palette, Search, SlidersHorizontal, Sparkles, UserRound, Eye } from 'lucide-react';
 import { Modal } from './Modal';
+import { ReadAloud } from './Voice';
 import { defaults, type Preferences } from '../lib/types';
 import { profiles } from '../lib/preferences';
 import { translate } from '../lib/i18n';
@@ -27,6 +28,7 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
   const [mobilePage, setMobilePage] = useState(!!initialTab && initialTab !== 'Aparência');
   const [confirm, setConfirm] = useState(false);
   const [memory, setMemory] = useState('');
+  const [voiceNotice, setVoiceNotice] = useState('');
   const update = (p: Partial<Preferences>) => onChange({ ...prefs, ...p });
   const t = (s: string) => translate(prefs.language, s);
   const check = (label: string, value: boolean, set: (v: boolean) => void) => <label className="setting-row"><span>{label}</span><input type="checkbox" checked={value} onChange={e => set(e.target.checked)}/></label>;
@@ -79,7 +81,9 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
           <button className="setting-action danger" onClick={onClear}>Excluir histórico</button>
         </>}
         {tab === 'Voz' && <>
-          <p>A leitura usa o serviço neural Kokoro quando configurado pelo proprietário. A entrada por voz depende do suporte à transcrição do navegador.</p>
+          <div className="setting-row"><ReadAloud text="Olá! Esta é a voz neural da Nexora AI." prefs={prefs} onNotice={setVoiceNotice} label="Ouvir exemplo"/></div>
+          {voiceNotice && <p role="status">{voiceNotice}</p>}
+          <p>A leitura usa Kokoro no dispositivo. O primeiro uso baixa o modelo de voz. A entrada por voz depende do suporte à transcrição do navegador.</p>
           <label>Voz neural<select value={prefs.voice || ''} onChange={e => update({ voice:e.target.value })}><option value="">Padrão</option><option value="pf_dora">Dora · português</option><option value="pm_alex">Alex · português</option><option value="pm_santa">Santa · português</option><option value="af_heart">Heart · inglês</option><option value="am_adam">Adam · inglês</option></select></label>
           <label>Velocidade<input type="range" min=".5" max="2" step=".1" value={prefs.rate || 1} onChange={e => update({ rate:+e.target.value })}/></label>
           <label>Volume<input type="range" min="0" max="1" step=".1" value={prefs.volume ?? 1} onChange={e => update({ volume:+e.target.value })}/></label>
