@@ -3,8 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/prepare-voice.mjs",
-    "prebuild": "node scripts/prepare-voice.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -13,10 +11,7 @@
     "admin": "node scripts/admin.mjs"
   },
   "dependencies": {
-    "@echogarden/espeak-ng-emscripten": "^0.3.5",
-    "@huggingface/transformers": "^3.8.1",
     "highlight.js": "^11.11.1",
-    "kokoro-js": "^1.2.1",
     "lucide-react": "^0.468.0",
     "next": "^15.5.0",
     "react": "^19.1.0",

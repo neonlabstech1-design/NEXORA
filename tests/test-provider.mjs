@@ -13,9 +13,17 @@ process.env.VERCEL = '';
 await saveSettings({ defaultModel: 'local-test-model', plans: [{ name: 'Teste', dailyLimit: 1 }], prices: { 'local-test-model': { input: 2, output: 4 } } });
 
 const mock = http.createServer(async (req, res) => {
-  if (req.url === '/speech') {
-    res.writeHead(200, { 'Content-Type': 'audio/wav' });
-    res.end(Buffer.from('RIFF-test-audio')); return;
+  if (req.url === '/v1/voices/testvoice123') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ name: 'Voz de teste' })); return;
+  }
+  if (req.url?.startsWith('/v1/text-to-speech/testvoice123/stream')) {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    assert.equal(req.headers['xi-api-key'], 'test-key');
+    assert.equal(JSON.parse(body).model_id, 'eleven_multilingual_v2');
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+    res.end(Buffer.from('test-mp3')); return;
   }
   if (req.url === '/v1/models') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -28,6 +36,8 @@ const mock = http.createServer(async (req, res) => {
     const data = JSON.parse(body);
     assert.equal(data.model, 'local-test-model');
     assert.equal(data.stream, true);
+    assert.equal(data.messages[0].role, 'system');
+    assert.ok(data.messages[0].content.includes('Nexora AI'));
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Olá, ' } }] }) + '\n\n');
     res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Nexora!' } }] }) + '\n\ndata: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 4 } }) + '\n\ndata: [DONE]\n\n');
@@ -37,7 +47,7 @@ const mock = http.createServer(async (req, res) => {
 });
 await new Promise(resolve => mock.listen(3102, '127.0.0.1', resolve));
 const app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3101'], {
-  env: { ...process.env, VERCEL: '', OPENAI_STREAM_USAGE: 'true', OPENAI_API_KEY: 'local-test', OPENAI_MODEL: 'local-test-model', OPENAI_MODELS: 'local-test-model', OPENAI_BASE_URL: 'http://127.0.0.1:3102/v1', NEXORA_TTS_URL: 'http://127.0.0.1:3102' },
+  env: { ...process.env, VERCEL: '', OPENAI_STREAM_USAGE: 'true', OPENAI_API_KEY: 'local-test', OPENAI_MODEL: 'local-test-model', OPENAI_MODELS: 'local-test-model', OPENAI_BASE_URL: 'http://127.0.0.1:3102/v1', ELEVENLABS_API_KEY: 'test-key', ELEVENLABS_VOICE_ID: 'testvoice123', ELEVENLABS_VOICE_IDS: '', ELEVENLABS_BASE_URL: 'http://127.0.0.1:3102' },
   stdio: 'inherit',
 });
 try {
@@ -67,9 +77,13 @@ try {
     body: JSON.stringify({ model: 'local-test-model', messages: [{ role: 'user', content: 'Teste' }] }),
   });
   assert.equal(limited.status, 429);
-  const voice = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Olá', voice: 'pf_dora' }) });
+  const voices = await (await fetch('http://127.0.0.1:3101/api/voice')).json();
+  assert.equal(voices.voices[0].name, 'Voz de teste');
+  const voice = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ text: 'Olá', voice: 'testvoice123' }) });
   assert.equal(voice.status, 200);
-  assert.equal(voice.headers.get('content-type'), 'audio/wav');
+  assert.equal(voice.headers.get('content-type'), 'audio/mpeg');
+  const voiceLimited = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ text: 'Teste' }) });
+  assert.equal(voiceLimited.status, 429);
   console.log('Configuração e streaming locais verificados.');
 } finally {
   app.kill();

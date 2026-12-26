@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Pause, Play } from 'lucide-react';
 import type { Preferences } from '../lib/types';
-import { synthesize } from '../lib/browser-voice';
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -43,9 +42,9 @@ export function ReadAloud({ text, prefs, onNotice, label, autoPlay }: { text: st
     if (state === 'paused' && audio.current) { try { await audio.current.play(); setState('playing'); } catch { setState('idle'); } return; }
     const controller = new AbortController(); abort.current = controller;
     const chunks: string[] = []; let remaining = text.trim();
-    while (remaining.length > 320) {
-      const space = remaining.lastIndexOf(' ', 300);
-      const cut = space > 0 ? space : 300;
+    while (remaining.length > 1800) {
+      const space = remaining.lastIndexOf(' ', 1700);
+      const cut = space > 0 ? space : 1700;
       chunks.push(remaining.slice(0, cut)); remaining = remaining.slice(cut).trim();
     }
     if (remaining) chunks.push(remaining);
@@ -54,7 +53,17 @@ export function ReadAloud({ text, prefs, onNotice, label, autoPlay }: { text: st
       if (index >= chunks.length) { setState('idle'); return; }
       setState('loading');
       try {
-        const blob = await synthesize(chunks[index], prefs.voice || (prefs.language === 'en' ? 'af_heart' : 'pf_dora'), prefs.rate || 1, controller.signal);
+        const response = await fetch('/api/voice', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: chunks[index], voice: prefs.voice || undefined, speed: prefs.rate || 1 }),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || 'ElevenLabs indisponível. Tente novamente.');
+        }
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
         if (url.current) URL.revokeObjectURL(url.current);
         url.current = URL.createObjectURL(blob);
         const player = new Audio(url.current); audio.current = player; player.volume = prefs.volume ?? 1;

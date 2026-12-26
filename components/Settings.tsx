@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, AudioLines, BookOpen, Database, FileText, Keyboard, Monitor, Palette, Search, SlidersHorizontal, Sparkles, UserRound, Eye } from 'lucide-react';
 import { Modal } from './Modal';
 import { ReadAloud } from './Voice';
@@ -29,6 +29,16 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
   const [confirm, setConfirm] = useState(false);
   const [memory, setMemory] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
+  const [voiceConfig, setVoiceConfig] = useState<{ configured: boolean; voices: { id: string; name: string }[]; defaultVoice: string; unavailable?: boolean } | null>(null);
+  useEffect(() => {
+    if (tab !== 'Voz') return;
+    const controller = new AbortController();
+    fetch('/api/voice', { signal: controller.signal, cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(setVoiceConfig)
+      .catch(() => { if (!controller.signal.aborted) setVoiceNotice('Não foi possível consultar a voz ElevenLabs.'); });
+    return () => controller.abort();
+  }, [tab]);
   const update = (p: Partial<Preferences>) => onChange({ ...prefs, ...p });
   const t = (s: string) => translate(prefs.language, s);
   const check = (label: string, value: boolean, set: (v: boolean) => void) => <label className="setting-row"><span>{label}</span><input type="checkbox" checked={value} onChange={e => set(e.target.checked)}/></label>;
@@ -82,12 +92,14 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
         </>}
         {tab === 'Voz' && <>
           {check('Falar respostas automaticamente', !!prefs.autoSpeak, v => update({ autoSpeak: v }))}
-          <small>As novas respostas serão lidas ao terminar. O navegador pode pedir um clique para iniciar o áudio.</small>
-          <div className="setting-row"><ReadAloud text="Olá! Esta é a voz neural da Nexora AI." prefs={prefs} onNotice={setVoiceNotice} label="Ouvir exemplo"/></div>
+          <small>A leitura automática usa créditos do ElevenLabs a cada resposta. O navegador pode pedir um clique para iniciar o áudio.</small>
+          {voiceConfig?.configured && !voiceConfig.unavailable && <div className="setting-row"><ReadAloud text="Olá! Esta é a voz da Nexora AI." prefs={prefs} onNotice={setVoiceNotice} label="Ouvir exemplo"/></div>}
+          {voiceConfig && !voiceConfig.configured && <p role="status">ElevenLabs aguarda configuração do proprietário.</p>}
+          {voiceConfig?.unavailable && <p role="status">Não foi possível consultar as vozes do ElevenLabs.</p>}
           {voiceNotice && <p role="status">{voiceNotice}</p>}
-          <p>A leitura usa Kokoro no dispositivo. O primeiro uso baixa o modelo de voz. A entrada por voz depende do suporte à transcrição do navegador.</p>
-          <label>Voz neural<select value={prefs.voice || ''} onChange={e => update({ voice:e.target.value })}><option value="">Padrão</option><option value="pf_dora">Dora · português</option><option value="pm_alex">Alex · português</option><option value="pm_santa">Santa · português</option><option value="af_heart">Heart · inglês</option><option value="am_adam">Adam · inglês</option></select></label>
-          <label>Velocidade<input type="range" min=".5" max="2" step=".1" value={prefs.rate || 1} onChange={e => update({ rate:+e.target.value })}/></label>
+          <p>A leitura usa ElevenLabs. O microfone para ditado continua usando a transcrição do navegador.</p>
+          {voiceConfig && !!voiceConfig.voices.length && <label>Voz ElevenLabs<select value={voiceConfig.voices.some(v => v.id === prefs.voice) ? prefs.voice : voiceConfig.defaultVoice} onChange={e => update({ voice:e.target.value })}>{voiceConfig.voices.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>}
+          <label>Velocidade<input type="range" min=".7" max="1.2" step=".1" value={prefs.rate || 1} onChange={e => update({ rate:+e.target.value })}/></label>
           <label>Volume<input type="range" min="0" max="1" step=".1" value={prefs.volume ?? 1} onChange={e => update({ volume:+e.target.value })}/></label>
         </>}
         {tab === 'Arquivos' && <><p>Texto e código, até 100 KB por arquivo e 5 arquivos por mensagem. Formatos aceitos incluem TXT, MD, CSV, JSON, JS, TS, Python, HTML e CSS.</p></>}

@@ -102,7 +102,7 @@ export default function Nexora() {
       const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
       if (Array.isArray(saved)) setConversations(saved);
       const p = JSON.parse(localStorage.getItem(prefKey) || '{}');
-      setPrefs({ ...defaults, ...p });
+      setPrefs({ ...defaults, ...p, ...(p.voiceProvider !== 'elevenlabs' ? { voice: '', autoSpeak: false, voiceProvider: 'elevenlabs' } : {}) });
       const spaces = JSON.parse(localStorage.getItem('nexora.workspaces.v1') || '[]');
       if (Array.isArray(spaces)) setWorkspaces(spaces);
     } catch { /* Ignore unreadable local data */ }
