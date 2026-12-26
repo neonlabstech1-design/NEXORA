@@ -81,6 +81,8 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
           <button className="setting-action danger" onClick={onClear}>Excluir histórico</button>
         </>}
         {tab === 'Voz' && <>
+          {check('Falar respostas automaticamente', !!prefs.autoSpeak, v => update({ autoSpeak: v }))}
+          <small>As novas respostas serão lidas ao terminar. O navegador pode pedir um clique para iniciar o áudio.</small>
           <div className="setting-row"><ReadAloud text="Olá! Esta é a voz neural da Nexora AI." prefs={prefs} onNotice={setVoiceNotice} label="Ouvir exemplo"/></div>
           {voiceNotice && <p role="status">{voiceNotice}</p>}
           <p>A leitura usa Kokoro no dispositivo. O primeiro uso baixa o modelo de voz. A entrada por voz depende do suporte à transcrição do navegador.</p>

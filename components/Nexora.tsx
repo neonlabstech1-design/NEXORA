@@ -68,6 +68,11 @@ export default function Nexora() {
   const [focusMode, setFocusMode] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [generating, setGenerating] = useState(false);
+  const [autoAnswer, setAutoAnswer] = useState<string | null>(null);
+  const activeRef = useRef(active);
+  const prefsRef = useRef(prefs);
+  activeRef.current = active;
+  prefsRef.current = prefs;
   const [settings, setSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState('Aparência');
   const [menu, setMenu] = useState<string | null>(null);
@@ -153,6 +158,7 @@ export default function Nexora() {
     setMobileMenu(false); setMenu(null);
   };
   async function generate(id: string, messages: Message[], chosen: string, prior?: Message) {
+    setAutoAnswer(null);
     const answerId = prior?.id || uid();
     const previousVersions = prior && !prior.error && prior.content ? prior.versions || [prior.content] : prior?.versions || [];
     const abort = new AbortController(); controller.current = abort; setGenerating(true); setAtBottom(true); setCoreState('generating');
@@ -188,6 +194,7 @@ export default function Nexora() {
         }
       }
       if (!receivedText) throw new Error('O modelo não retornou texto. Tente novamente ou escolha outro modelo.');
+      if (!abort.signal.aborted && prefsRef.current.autoSpeak && activeRef.current === id) setAutoAnswer(answerId);
     } catch (err) {
       if (!abort.signal.aborted) { setCoreState('error'); update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, error: true, content: err instanceof Error ? err.message : 'Falha na conexão.' } : m) })); }
     } finally {
@@ -405,7 +412,7 @@ export default function Nexora() {
                   {Number(m.versionIndex || 0)+1}/{m.versions.length}
                   <button aria-label="Próxima versão" disabled={(m.versionIndex || 0) >= m.versions.length-1} onClick={() => update(current.id, c => ({ ...c, messages: c.messages.map(x => x.id === m.id ? { ...x, versionIndex: (x.versionIndex || 0)+1, content: x.versions![(x.versionIndex || 0)+1] } : x) }))}>›</button>
                 </span>}
-                {!m.error && <><CopyButton value={m.content}/><ReadAloud text={m.content} prefs={prefs} onNotice={setNotice}/><button title="Abrir no Canvas" aria-label="Abrir no Canvas" onClick={() => openCanvas(m.content, m.id)}><PanelsTopLeft size={15}/></button>
+                  {!m.error && <><CopyButton value={m.content}/><ReadAloud text={m.content} prefs={prefs} onNotice={setNotice} autoPlay={!!prefs.autoSpeak && autoAnswer === m.id}/><button title="Abrir no Canvas" aria-label="Abrir no Canvas" onClick={() => openCanvas(m.content, m.id)}><PanelsTopLeft size={15}/></button>
                   <button title="Útil" aria-label="Resposta útil" onClick={() => update(current.id, c => ({ ...c, messages: c.messages.map(x => x.id === m.id ? { ...x, rating: 1 } : x) }))}><ThumbsUp size={15} fill={m.rating === 1 ? 'currentColor' : 'none'}/></button>
                   <button title="Pouco útil" aria-label="Resposta pouco útil" onClick={() => update(current.id, c => ({ ...c, messages: c.messages.map(x => x.id === m.id ? { ...x, rating: -1 } : x) }))}><ThumbsDown size={15} fill={m.rating === -1 ? 'currentColor' : 'none'}/></button></>}
                 <button title={t('Gerar novamente')} aria-label={t('Gerar novamente')} onClick={() => regenerate(m.id)}><RotateCcw size={15}/></button>

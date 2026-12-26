@@ -1,0 +1,88 @@
+/* Layered translucent surfaces and restrained ambient color. */
+:root {
+  --glass-edge:rgba(221,225,255,.15);
+  --glass-shine:rgba(255,255,255,.10);
+  --glass-fill:rgba(34,35,48,.68);
+  --glass-deep:rgba(22,23,33,.72);
+  --glass-shadow:rgba(0,0,0,.28);
+  --glow-violet:rgba(123,76,230,.20);
+  --glow-cyan:rgba(39,151,173,.13);
+  --glow-rose:rgba(187,82,151,.10);
+}
+:root[data-theme="light"] {
+  --glass-edge:rgba(82,75,135,.17);
+  --glass-shine:rgba(255,255,255,.85);
+  --glass-fill:rgba(255,255,255,.72);
+  --glass-deep:rgba(247,246,255,.78);
+  --glass-shadow:rgba(67,52,112,.12);
+  --glow-violet:rgba(147,110,237,.18);
+  --glow-cyan:rgba(80,177,192,.14);
+  --glow-rose:rgba(219,133,185,.12);
+}
+:root[data-theme="aurora"] { --glow-violet:rgba(49,166,142,.18); --glow-cyan:rgba(54,155,202,.15); }
+:root[data-theme="obsidian"] { --glow-violet:rgba(123,76,230,.06); --glow-cyan:rgba(39,151,173,.05); --glow-rose:rgba(187,82,151,.04); }
+.app-shell {
+  background:
+    radial-gradient(ellipse at 82% 5%,var(--glow-cyan),transparent 37%),
+    radial-gradient(ellipse at 54% 35%,var(--glow-violet),transparent 43%),
+    radial-gradient(ellipse at 100% 92%,var(--glow-rose),transparent 36%),
+    var(--bg);
+}
+.sidebar {
+  background:linear-gradient(155deg,var(--glass-shine),transparent 30%),var(--glass-deep);
+  border-right:1px solid var(--glass-edge);
+  box-shadow:5px 0 24px var(--glass-shadow),inset -1px 0 var(--glass-shine);
+  backdrop-filter:blur(24px) saturate(135%);
+}
+.topbar,.canvas-head {
+  background:linear-gradient(180deg,var(--glass-shine),transparent),var(--glass-deep);
+  border-bottom:1px solid var(--glass-edge);
+  box-shadow:inset 0 1px var(--glass-shine);
+  backdrop-filter:blur(22px) saturate(145%);
+}
+.composer,.suggestion-card,.modal,.dropdown,.canvas-panel {
+  background:linear-gradient(155deg,var(--glass-shine),transparent 34%),var(--glass-fill);
+  border:1px solid var(--glass-edge);
+  box-shadow:inset 0 1px var(--glass-shine),0 12px 32px var(--glass-shadow);
+  backdrop-filter:blur(22px) saturate(145%);
+}
+.composer { border-radius:21px; }
+.composer:focus-within,.dragging .composer {
+  border-color:var(--accent);
+  box-shadow:inset 0 1px var(--glass-shine),0 0 0 3px var(--accent-soft),0 14px 38px var(--glass-shadow);
+}
+.suggestion-card { border-radius:15px; box-shadow:inset 0 1px var(--glass-shine),0 4px 14px var(--glass-shadow); }
+.suggestion-card:hover { border-color:var(--accent); background:var(--glass-fill); }
+.new-button,.send-button {
+  background:linear-gradient(165deg,rgba(255,255,255,.26),transparent 45%),linear-gradient(110deg,#9567ed,#7058db 65%,#526fcb);
+  border:1px solid rgba(222,212,255,.32);
+  box-shadow:inset 0 1px rgba(255,255,255,.24),0 4px 15px rgba(100,72,207,.24);
+}
+.brand-icon,.profile-avatar,.assistant-avatar,.hero-mark {
+  background:linear-gradient(145deg,rgba(207,175,255,.22),transparent 48%),linear-gradient(155deg,#3c3058,#211d39 72%,#25324b);
+  border:1px solid rgba(200,174,255,.30);
+  box-shadow:inset 0 1px rgba(255,255,255,.17),inset 0 -1px rgba(131,154,255,.13),0 5px 18px rgba(72,45,147,.22);
+}
+.hero-art::before {
+  width:310px; height:200px;
+  background:radial-gradient(ellipse at 38% 48%,var(--glow-violet),transparent 53%),
+    radial-gradient(ellipse at 70% 53%,var(--glow-cyan),transparent 54%);
+}
+.welcome h1 { letter-spacing:-.045em; }
+.model-select,.attach-button,.search-box {
+  background:var(--glass-deep);
+  border-color:var(--glass-edge);
+  box-shadow:inset 0 1px var(--glass-shine);
+}
+.modal-backdrop { backdrop-filter:blur(7px); }
+.canvas-panel { border-radius:0; }
+.history-row.active,.workspace-list > button.selected {
+  background:linear-gradient(100deg,var(--accent-soft),var(--glass-shine));
+}
+.setting-row { border:1px solid var(--glass-edge); background:var(--glass-deep); border-radius:12px; }
+@supports not (backdrop-filter:blur(1px)) {
+  .sidebar,.topbar,.composer,.suggestion-card,.modal,.dropdown,.canvas-panel { background-color:var(--side); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}

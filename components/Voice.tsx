@@ -27,11 +27,13 @@ export function Microphone({ language, onText, onNotice }: { language: string; o
   }
   return <button className="attach-button" title={listening ? 'Parar microfone' : 'Transcrever voz'} aria-label={listening ? 'Parar microfone' : 'Transcrever voz'} onClick={toggle}>{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button>;
 }
-export function ReadAloud({ text, prefs, onNotice, label }: { text: string; prefs: Preferences; onNotice: (s: string) => void; label?: string }) {
+export function ReadAloud({ text, prefs, onNotice, label, autoPlay }: { text: string; prefs: Preferences; onNotice: (s: string) => void; label?: string; autoPlay?: boolean }) {
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
   const audio = useRef<HTMLAudioElement | null>(null);
   const abort = useRef<AbortController | null>(null);
   const url = useRef('');
+  const autoStarted = useRef(false);
+  const toggleRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => () => {
     abort.current?.abort(); audio.current?.pause(); if (url.current) URL.revokeObjectURL(url.current);
   }, []);
@@ -67,6 +69,15 @@ export function ReadAloud({ text, prefs, onNotice, label }: { text: string; pref
     }
     await playChunk(0);
   }
+  toggleRef.current = toggle;
+  useEffect(() => {
+    if (!autoPlay || autoStarted.current) return;
+    const timer = window.setTimeout(() => {
+      autoStarted.current = true;
+      void toggleRef.current();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [autoPlay]);
   return <button title={state === 'playing' ? 'Pausar leitura' : state === 'loading' ? 'Preparando voz neural' : 'Ler com voz neural'}
     aria-label={state === 'playing' ? 'Pausar leitura' : 'Ler com voz neural'} onClick={toggle} disabled={state === 'loading'}>
     {state === 'playing' ? <Pause size={15}/> : <Play size={15}/>} {label && (state === 'loading' ? 'Preparando...' : label)}</button>;
