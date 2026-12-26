@@ -25,7 +25,8 @@ export async function POST(request: NextRequest) {
     if (!await reserveMessage(client, model)) return Response.json({ error: 'Você atingiu o limite diário do seu plano. Tente novamente amanhã.' }, { status: 429 });
     const profile = typeof body.instructions === 'string' ? body.instructions.slice(0, 4000) : '';
     const detail = body.detail === 'concise' ? 'Prefira respostas concisas.' : body.detail === 'detailed' ? 'Explique com detalhes quando útil.' : '';
-    const instruction = [detail, profile].filter(Boolean).join('\n');
+    const identity = 'Você é a assistente da plataforma Nexora AI. Seu nome de apresentação é Nexora AI. Quando perguntarem seu nome, apresente-se como Nexora AI. Se perguntarem sobre o modelo subjacente ou seu fornecedor, explique com honestidade o que souber, sem inventar a origem do modelo.';
+    const instruction = [detail, profile, identity].filter(Boolean).join('\n');
     let upstream: Response;
     try {
       upstream = await fetch(base + '/chat/completions', {
