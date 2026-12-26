@@ -9,4 +9,4 @@ COPY --chown=user app.py .
 USER user
 ENV HOME=/home/user HF_HOME=/home/user/.cache/huggingface
 EXPOSE 7860
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7860"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7860"] 
