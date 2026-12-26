@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexora AI</title>
+<style>
+:root{color-scheme:dark;--bg:#101116;--side:#16171e;--surface:#20212a;--border:#30313d;--text:#f5f5fa;--muted:#a4a6b5;--accent:#a47bff;--purple:#8054e8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",Arial,sans-serif}button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:hover{filter:brightness(1.15)}button:disabled{opacity:.5;cursor:not-allowed}
+.shell{display:flex;height:100dvh;overflow:hidden}.side{width:264px;flex-shrink:0;background:var(--side);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 14px;gap:14px}.brand{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:700;letter-spacing:-1px}.brand b{color:var(--accent);font-size:17px}.mark{width:38px;height:38px;background:linear-gradient(145deg,#392956,#201b32);border:1px solid #604689;border-radius:11px;display:grid;place-items:center}.mark svg{width:30px;height:30px}.primary{background:linear-gradient(110deg,#9465f4,#7050da);color:white;border-radius:10px;padding:11px;font-weight:600}.field,select{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px;min-width:0}.side h3,.eyebrow{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin:4px 0}.history{overflow:auto;flex:1}.chatlink{display:block;text-align:left;width:100%;padding:9px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chatlink:hover,.chatlink.active{background:var(--surface)}.muted{color:var(--muted);font-size:13px}.side-footer{border-top:1px solid var(--border);padding-top:12px}
+.main,.chat{flex:1;min-width:0;display:flex}.chat{flex-direction:column;position:relative}.bar{height:66px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 22px;flex-shrink:0}.bar strong{margin-right:auto}.icon{border:1px solid var(--border);border-radius:9px;padding:7px 10px;background:var(--side)}.scroll{flex:1;overflow:auto;min-height:0}.welcome{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 22px;text-align:center}.core{position:relative;width:190px;height:115px;display:grid;place-items:center;background:radial-gradient(ellipse,#7f48d52e,transparent 70%)}.orbit{position:absolute;width:175px;height:90px;border:1px solid #7657ac66;border-radius:50%;transform:rotate(-23deg)}.core .mark{width:72px;height:72px;border-radius:21px;transform:rotate(-7deg);box-shadow:0 8px 32px #7543bc44}.core .mark svg{width:58px;height:58px;transform:rotate(7deg)}h1{font-size:clamp(28px,3.3vw,43px);line-height:1.15;letter-spacing:-1.8px;margin:8px 0}.welcome>p{margin:4px 0 24px;color:var(--muted)}.wide{width:min(100%,740px);text-align:left}.composer{border:1px solid var(--border);border-radius:17px;background:var(--surface);padding:14px;box-shadow:0 5px 16px #0002}.composer:focus-within{border-color:#7756b0}.composer textarea{border:0;outline:0;background:transparent;resize:none;width:100%;min-height:48px;max-height:180px}.tools{display:flex;align-items:center;justify-content:space-between;gap:8px}.send{background:var(--purple);color:white;border-radius:9px;padding:7px 14px}.eyebrow{margin:23px 0 11px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.card{display:flex;align-items:center;gap:9px;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--side);padding:13px;min-height:66px;font-size:13px}.card i{font-style:normal;color:var(--accent);background:#8b5cf622;border-radius:9px;padding:7px;font-size:17px}.foot{text-align:center;color:#777a8c;font-size:11px;margin:14px 0}.messages{width:min(100% - 36px,760px);margin:auto;padding:25px 0}.msg{margin:0 0 20px;overflow-wrap:anywhere}.msg.user{margin-left:auto;background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:12px 15px;max-width:85%;white-space:pre-wrap}.msg.assistant{padding:8px 0}.msg h4{margin:0 0 8px;color:var(--accent)}.msg pre,.preview pre{background:var(--side);border:1px solid var(--border);padding:12px;overflow:auto;border-radius:8px;white-space:pre-wrap}.msg p,.preview p{white-space:pre-wrap;margin:6px 0}.actions{display:flex;gap:7px;margin-top:9px}.actions button{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:7px;padding:4px 8px}.bottom{width:min(100% - 36px,760px);margin:0 auto;padding-bottom:6px}
+.canvas{width:45%;min-width:280px;background:var(--side);border-left:1px solid var(--border);display:flex;flex-direction:column;padding:16px;gap:10px}.canvas[hidden]{display:none}.canvas-head{display:flex;align-items:center;gap:8px}.canvas-head strong{margin-right:auto}.canvas textarea{flex:1;min-height:120px;resize:none;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;font-family:Consolas,monospace}.preview{flex:1;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px}.canvas-tabs{display:flex;gap:5px;flex-wrap:wrap}.canvas-tabs button{padding:6px 9px;border:1px solid var(--border);border-radius:7px}.notice{color:#e8b988;font-size:13px}.overlay{display:none}
+.shell.collapsed .side{display:none}.tools label{display:grid;place-items:center;cursor:pointer}
+@media(max-width:1050px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.side{width:225px}.with-canvas .side{display:none}}
+@media(max-width:700px){.side{display:none;position:fixed;inset:0 auto 0 0;width:265px;z-index:5}.shell.menu .side{display:flex}.shell.menu .overlay{display:block;position:fixed;inset:0;background:#0008;z-index:4}.bar{height:56px;padding:0 10px;gap:6px}.bar select{max-width:110px;font-size:12px}.icon{padding:6px}.with-canvas .chat{display:none}.canvas{width:100%;min-width:0;border:0}.welcome{padding:20px 14px}.card{padding:9px}.core{height:98px}.welcome>p{margin-bottom:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<defs><linearGradient id="n-grad" x2="1" y2="1"><stop stop-color="#d1b6ff"/><stop offset=".5" stop-color="#a078ff"/><stop offset="1" stop-color="#6555ec"/></linearGradient>
+<symbol id="n-mark" viewBox="0 0 64 64"><path d="M11 47V19l11-6 21 25V19l10-6v32l-10 6-21-25v15z" fill="url(#n-grad)"/><path d="M22 13v13l21 25V38z" fill="#b592ff"/></symbol></defs></svg>
+<div class="shell" id="shell">
+<button class="overlay" id="overlay" aria-label="Fechar menu"></button>
+<aside class="side">
+<div class="brand"><span class="mark"><svg><use href="#n-mark"/></svg></span> Nexora <b>AI</b></div>
+<button class="primary" id="new">＋ Nova conversa</button>
+<input class="field" id="search" placeholder="Buscar conversas" aria-label="Buscar conversas">
+<h3>Conversas</h3><div class="history" id="history"></div>
+<div class="side-footer muted">Espaço pessoal · armazenamento local</div>
+</aside>
+<main class="main"><section class="chat">
+<header class="bar"><button class="icon" id="menu" title="Menu" aria-label="Menu">☰</button><strong>Nexora AI</strong>
+<select id="model" aria-label="Modelo"><option>Modelo padrão</option></select>
+<button class="icon" id="openCanvas" title="Abrir Canvas">Canvas</button></header>
+<div class="scroll" id="scroll">
+<div class="welcome" id="welcome">
+<div class="core"><div class="orbit"></div><span class="mark"><svg><use href="#n-mark"/></svg></span></div>
+<h1>Como posso ajudar você hoje?</h1><p>Seu assistente para criar, aprender e explorar.</p>
+<div class="wide" id="welcomeComposer"></div>
+<div class="wide"><div class="eyebrow">Sugestões para começar</div><div class="cards" id="cards"></div>
+<p class="foot">Nexora pode cometer erros. Confira informações importantes.</p></div>
+</div>
+<div class="messages" id="messages" hidden></div>
+</div>
+<div class="bottom" id="bottom" hidden></div>
+<div class="composer" id="composer">
+<textarea id="draft" rows="2" placeholder="Pergunte qualquer coisa à Nexora..." aria-label="Mensagem"></textarea>
+<div class="tools"><label class="icon" title="Anexar texto" aria-label="Anexar texto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 11l-9 9a6 6 0 0 1-8-8l10-10a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg><input id="file" type="file" accept=".txt,.md,.csv,.json,.js,.ts,.py" hidden></label>
+<span class="muted" id="fileName"></span><button class="send" id="send">Enviar ↑</button></div>
+<div id="status" class="notice" role="status"></div>
+</div>
+</section>
+<aside class="canvas" id="canvas" hidden>
+<div class="canvas-head"><strong>Nexora Canvas</strong><button class="icon" id="export">Exportar</button><button class="icon" id="closeCanvas" aria-label="Fechar Canvas">✕</button></div>
+<input class="field" id="canvasTitle" value="Documento Canvas" aria-label="Título">
+<div class="canvas-tabs"><button id="edit">Editar</button><button id="previewBtn">Prévia</button><button id="versions">Versões</button></div>
+<textarea id="editor" aria-label="Conteúdo do Canvas"></textarea><div id="preview" class="preview" hidden></div>
+<div class="canvas-tabs"><button id="saveVersion">Salvar versão</button><button id="sendSelection">Usar trecho no chat</button></div>
+</aside>
+</main></div>
+<script>
+const $=id=>document.getElementById(id), shell=$('shell');
+let chats=[],active=null,controller=null,attachment=null,configured=false,docVersions=[];
+try{chats=JSON.parse(localStorage.getItem('nexora.html.chats')||'[]')}catch{}
+const id=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();
+function save(){try{localStorage.setItem('nexora.html.chats',JSON.stringify(chats))}catch{}}
+function current(){return chats.find(c=>c.id===active)}
+function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
+function history(){const h=$('history');h.replaceChildren();const q=$('search').value.toLowerCase();
+for(const c of chats.filter(c=>c.title.toLowerCase().includes(q))){const b=node('button',c.title);b.className='chatlink'+(c.id===active?' active':'');b.onclick=()=>{stop();active=c.id;render();shell.classList.remove('menu')};h.append(b)}
+if(!h.children.length)h.append(node('p',q?'Nenhum resultado.':'Nenhuma conversa ainda.'));h.classList.add('muted')}
+function markdown(parent,text){
+const parts=text.split(/(```[\s\S]*?```)/g);
+for(const part of parts){if(part.startsWith('```')){const pre=node('pre',part.replace(/^```[^\n]*\n?/,'').replace(/```$/,''));parent.append(pre);continue}
+for(const line of part.split('\n')){if(!line)continue;let n;if(/^#{1,4} /.test(line))n=node('h3',line.replace(/^#{1,4} /,''));else if(/^[-*] /.test(line))n=node('p','• '+line.slice(2));else n=node('p',line);parent.append(n)}}}
+function render(){const c=current();$('welcome').hidden=!!c;$('welcome').style.display=c?'none':'';$('messages').hidden=!c;$('bottom').hidden=!c;
+if(c)$('bottom').append($('composer'));else $('welcomeComposer').append($('composer'));
+const box=$('messages');box.replaceChildren();if(c)for(const m of c.messages){const a=node('article');a.className='msg '+m.role;
+if(m.role==='assistant'){a.append(node('h4','Nexora AI'));markdown(a,m.content||'Gerando…');if(m.error)a.classList.add('notice');
+const actions=node('div');actions.className='actions';
+for(const [label,fn] of [['Copiar',()=>navigator.clipboard.writeText(m.content)],['Canvas',()=>openCanvas(m.content)],['Regenerar',()=>regenerate(m)]]){const b=node('button',label);b.onclick=fn;actions.append(b)}a.append(actions)
+}else a.textContent=m.content;box.append(a)}history();$('scroll').scrollTop=$('scroll').scrollHeight}
+function stop(){controller?.abort();controller=null;$('send').textContent='Enviar ↑'}
+function fresh(){stop();active=null;$('draft').value='';$('status').textContent='';shell.classList.remove('menu');render()}
+async function generate(c){const m={role:'assistant',content:''};c.messages.push(m);render();
+if(!configured){m.error=true;m.content='O serviço de IA está indisponível. Abra esta página no servidor Nexora com o provedor configurado.';save();render();return}
+const abort=new AbortController();controller=abort;$('send').textContent='Parar ■';
+try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:$('model').value,messages:c.messages.filter(x=>x!==m&&!x.error).map(x=>({role:x.role,content:x.content}))}),signal:abort.signal});
+if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(d.error||'Serviço indisponível. Tente novamente.')}
+const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';
+while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop()||'';
+for(const l of lines){if(!l.startsWith('data:'))continue;try{const d=JSON.parse(l.slice(5));m.content+=d.choices?.[0]?.delta?.content||''}catch{}}render()}
+}catch(e){if(!abort.signal.aborted){m.error=true;m.content=e.message||'Falha de conexão. Tente novamente.'}}
+finally{if(controller===abort){controller=null;$('send').textContent='Enviar ↑'}save();render()}}
+function regenerate(m){if(controller)return;const c=current();if(!c)return;const i=c.messages.indexOf(m);if(i<0)return;c.messages=c.messages.slice(0,i);generate(c)}
+function send(){if(controller){stop();save();return}const text=$('draft').value.trim();if(!text)return;let c=current();
+if(!c){c={id:id(),title:text.slice(0,45),messages:[]};chats.unshift(c);active=c.id}
+c.messages.push({role:'user',content:text+(attachment?'\n\n--- '+attachment.name+' ---\n'+attachment.text:'')});
+$('draft').value='';attachment=null;$('fileName').textContent='';$('status').textContent='';save();generate(c)}
+function openCanvas(text){$('canvas').hidden=false;shell.classList.add('with-canvas');const key='nexora.html.canvas.'+(active||'draft');
+let saved;try{saved=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+$('editor').value=text??saved?.content??'';$('canvasTitle').value=saved?.title||'Documento Canvas';docVersions=saved?.versions||[];showEdit()}
+function canvasSave(){const key='nexora.html.canvas.'+(active||'draft');try{localStorage.setItem(key,JSON.stringify({title:$('canvasTitle').value,content:$('editor').value,versions:docVersions}))}catch{}}
+function showEdit(){$('editor').hidden=false;$('preview').hidden=true}
+function showPreview(){$('editor').hidden=true;$('preview').hidden=false;$('preview').replaceChildren();markdown($('preview'),$('editor').value)}
+$('edit').onclick=showEdit;$('previewBtn').onclick=showPreview;
+$('saveVersion').onclick=()=>{docVersions.push($('editor').value);canvasSave();$('saveVersion').textContent='Versão salva'};
+$('versions').onclick=()=>{$('editor').hidden=true;$('preview').hidden=false;const p=$('preview');p.replaceChildren();docVersions.forEach((v,i)=>{const b=node('button','Restaurar versão '+(i+1));b.className='icon';b.onclick=()=>{$('editor').value=v;canvasSave();showEdit()};p.append(b)});if(!docVersions.length)p.append(node('p','Nenhuma versão salva.'))};
+$('editor').oninput=canvasSave;$('canvasTitle').oninput=canvasSave;
+$('sendSelection').onclick=()=>{const e=$('editor'),s=e.value.slice(e.selectionStart,e.selectionEnd)||e.value;$('draft').value=s;$('closeCanvas').click();$('draft').focus()};
+$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([$('editor').value],{type:'text/plain'}));const a=node('a');a.href=u;a.download=($('canvasTitle').value||'canvas')+'.md';a.click();URL.revokeObjectURL(u)};
+$('closeCanvas').onclick=()=>{$('canvas').hidden=true;shell.classList.remove('with-canvas')};$('openCanvas').onclick=()=>openCanvas();
+$('new').onclick=fresh;$('search').oninput=history;$('send').onclick=send;
+$('draft').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+$('menu').onclick=()=>shell.classList.toggle(matchMedia('(max-width:700px)').matches?'menu':'collapsed');$('overlay').onclick=()=>shell.classList.remove('menu');
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>100000){$('status').textContent='Limite de 100 KB.';return}attachment={name:f.name,text:await f.text()};$('fileName').textContent=f.name};
+for(const [label,prompt,icon] of [['Escrita criativa','Escreva um texto criativo sobre ','✎'],['Explicar um assunto','Explique de forma simples: ','◇'],['Ajudar a estudar','Ajude-me a estudar sobre ','▤'],['Criar um plano','Crie um planejamento para ','☷'],['Explorar código','Explique este código: ','⌘'],['Revisar um texto','Revise o seguinte texto: ','≡']]){
+const b=node('button');b.className='card';b.append(node('i',icon),node('span',label));b.onclick=()=>{$('draft').value=prompt;$('draft').focus()};$('cards').append(b)}
+async function init(){render();try{const r=await fetch('/api/config');if(!r.ok)throw Error();const d=await r.json();configured=!!d.configured&&!d.unavailable&&d.models?.length>0;if(configured){$('model').replaceChildren();for(const m of d.models){const o=node('option',m);o.value=m;$('model').append(o)}$('model').value=d.defaultModel||d.models[0]}else $('status').textContent='Serviço de IA aguardando configuração do proprietário.'}catch{$('status').textContent='Abra este HTML em http://localhost:3000/nexora.html com o servidor Nexora em execução para usar IA.'}}
+init();
+</script>
+</body>
+</html>

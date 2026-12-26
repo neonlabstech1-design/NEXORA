@@ -1,0 +1,74 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, Pause, Play } from 'lucide-react';
+import type { Preferences } from '../lib/types';
+type Recognition = {
+  lang: string; continuous: boolean; interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null; onend: (() => void) | null;
+  start(): void; stop(): void;
+};
+type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+export function Microphone({ language, onText, onNotice }: { language: string; onText: (s: string) => void; onNotice: (s: string) => void }) {
+  const [listening, setListening] = useState(false);
+  const ref = useRef<Recognition | null>(null);
+  useEffect(() => () => { ref.current?.stop(); }, []);
+  function toggle() {
+    if (listening) { ref.current?.stop(); setListening(false); return; }
+    const w = window as SpeechWindow; const Constructor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Constructor) { onNotice('A transcrição por voz não está disponível neste navegador.'); return; }
+    const recognition = new Constructor(); ref.current = recognition;
+    recognition.lang = language === 'en' ? 'en-US' : 'pt-BR'; recognition.continuous = false; recognition.interimResults = false;
+    recognition.onresult = e => { let text = ''; for (let i=0;i<e.results.length;i++) text += e.results[i][0].transcript; onText(text); };
+    recognition.onerror = () => { setListening(false); onNotice('Não foi possível usar o microfone. Confira a permissão do navegador.'); };
+    recognition.onend = () => setListening(false);
+    try { recognition.start(); setListening(true); } catch { onNotice('Não foi possível iniciar a transcrição.'); }
+  }
+  return <button className="attach-button" title={listening ? 'Parar microfone' : 'Transcrever voz'} aria-label={listening ? 'Parar microfone' : 'Transcrever voz'} onClick={toggle}>{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button>;
+}
+export function ReadAloud({ text, prefs, onNotice }: { text: string; prefs: Preferences; onNotice: (s: string) => void }) {
+  const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const url = useRef('');
+  useEffect(() => () => {
+    abort.current?.abort(); audio.current?.pause(); if (url.current) URL.revokeObjectURL(url.current);
+  }, []);
+  async function toggle() {
+    if (state === 'loading') return;
+    if (state === 'playing') { audio.current?.pause(); setState('paused'); return; }
+    if (state === 'paused' && audio.current) { try { await audio.current.play(); setState('playing'); } catch { setState('idle'); } return; }
+    const controller = new AbortController(); abort.current = controller;
+    const chunks: string[] = []; let remaining = text.trim();
+    while (remaining.length > 4000) {
+      const space = remaining.lastIndexOf(' ', 3900);
+      const cut = space > 0 ? space : 3900;
+      chunks.push(remaining.slice(0, cut)); remaining = remaining.slice(cut).trim();
+    }
+    if (remaining) chunks.push(remaining);
+    if (!chunks.length) return;
+    async function playChunk(index: number) {
+      if (index >= chunks.length) { setState('idle'); return; }
+      setState('loading');
+      try {
+        const response = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: chunks[index], voice: prefs.voice || (prefs.language === 'en' ? 'af_heart' : 'pf_dora'), speed: prefs.rate || 1 }), signal: controller.signal });
+        if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Voz neural indisponível.'); }
+        const blob = await response.blob();
+        if (url.current) URL.revokeObjectURL(url.current);
+        url.current = URL.createObjectURL(blob);
+        const player = new Audio(url.current); audio.current = player; player.volume = prefs.volume ?? 1;
+        player.onended = () => { void playChunk(index + 1); };
+        player.onerror = () => { setState('idle'); onNotice('Não foi possível reproduzir o áudio.'); };
+        await player.play(); setState('playing');
+      } catch (error) {
+        setState('idle');
+        if (!controller.signal.aborted) onNotice(error instanceof Error ? error.message : 'Voz neural indisponível.');
+      }
+    }
+    await playChunk(0);
+  }
+  return <button title={state === 'playing' ? 'Pausar leitura' : state === 'loading' ? 'Gerando voz' : 'Ler com voz neural'}
+    aria-label={state === 'playing' ? 'Pausar leitura' : 'Ler com voz neural'} onClick={toggle} disabled={state === 'loading'}>
+    {state === 'playing' ? <Pause size={15}/> : <Play size={15}/>}</button>;
+}

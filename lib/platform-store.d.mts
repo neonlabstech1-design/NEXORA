@@ -1,0 +1,10 @@
+export type Plan = { name: string; dailyLimit: number };
+export type Price = { input: number; output: number };
+export type PlatformSettings = { defaultModel: string; plans: Plan[]; prices: Record<string, Price> };
+export function storageMode(): 'redis' | 'local' | 'unconfigured';
+export function getSettings(): Promise<PlatformSettings>;
+export function saveSettings(settings: PlatformSettings): Promise<void>;
+export function assignPlan(client: string, plan: string): Promise<void>;
+export function reserveMessage(client: string, model: string): Promise<boolean>;
+export function recordUsage(model: string, usage: { input: number; output: number } | null, price: Price | undefined, completed: boolean): Promise<void>;
+export function getDashboard(): Promise<{ settings: PlatformSettings; totals: Record<string,number>; models: Record<string,Record<string,number>>; clients: string[]; assignments: Record<string,string> }>;

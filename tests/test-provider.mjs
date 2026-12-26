@@ -1,0 +1,77 @@
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getDashboard, saveSettings } from '../lib/platform-store.mjs';
+const dir = mkdtempSync(join(tmpdir(), 'nexora-test-'));
+process.env.NEXORA_DATA_DIR = dir;
+process.env.UPSTASH_REDIS_REST_URL = '';
+process.env.UPSTASH_REDIS_REST_TOKEN = '';
+process.env.VERCEL = '';
+await saveSettings({ defaultModel: 'local-test-model', plans: [{ name: 'Teste', dailyLimit: 1 }], prices: { 'local-test-model': { input: 2, output: 4 } } });
+
+const mock = http.createServer(async (req, res) => {
+  if (req.url === '/speech') {
+    res.writeHead(200, { 'Content-Type': 'audio/wav' });
+    res.end(Buffer.from('RIFF-test-audio')); return;
+  }
+  if (req.url === '/v1/models') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ data: [{ id: 'local-test-model' }] }));
+    return;
+  }
+  if (req.url === '/v1/chat/completions') {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const data = JSON.parse(body);
+    assert.equal(data.model, 'local-test-model');
+    assert.equal(data.stream, true);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Olá, ' } }] }) + '\n\n');
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Nexora!' } }] }) + '\n\ndata: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 4 } }) + '\n\ndata: [DONE]\n\n');
+    return;
+  }
+  res.writeHead(404).end();
+});
+await new Promise(resolve => mock.listen(3102, '127.0.0.1', resolve));
+const app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3101'], {
+  env: { ...process.env, VERCEL: '', OPENAI_STREAM_USAGE: 'true', OPENAI_API_KEY: 'local-test', OPENAI_MODEL: 'local-test-model', OPENAI_MODELS: 'local-test-model', OPENAI_BASE_URL: 'http://127.0.0.1:3102/v1', NEXORA_TTS_URL: 'http://127.0.0.1:3102' },
+  stdio: 'inherit',
+});
+try {
+  let config, cookie;
+  for (let i = 0; i < 60; i++) {
+    try { const r = await fetch('http://127.0.0.1:3101/api/config'); cookie = r.headers.get('set-cookie')?.split(';')[0]; config = await r.json(); break; }
+    catch { await new Promise(resolve => setTimeout(resolve, 500)); }
+  }
+  assert.deepEqual(config.models, ['local-test-model']);
+  assert.equal(config.configured, true);
+  const response = await fetch('http://127.0.0.1:3101/api/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ model: 'local-test-model', messages: [{ role: 'user', content: 'Olá' }] }),
+  });
+  assert.equal(response.status, 200);
+  const stream = await response.text();
+  assert.ok(stream.includes('Olá, '));
+  assert.ok(stream.includes('Nexora!'));
+  assert.ok(stream.includes('[DONE]'));
+  const dashboard = await getDashboard();
+  assert.equal(dashboard.totals.input, 12);
+  assert.equal(dashboard.totals.output, 4);
+  assert.equal(dashboard.totals.messages, 2);
+  assert.equal(dashboard.totals.cost, 0.00004);
+  const limited = await fetch('http://127.0.0.1:3101/api/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ model: 'local-test-model', messages: [{ role: 'user', content: 'Teste' }] }),
+  });
+  assert.equal(limited.status, 429);
+  const voice = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Olá', voice: 'pf_dora' }) });
+  assert.equal(voice.status, 200);
+  assert.equal(voice.headers.get('content-type'), 'audio/wav');
+  console.log('Configuração e streaming locais verificados.');
+} finally {
+  app.kill();
+  mock.close(); rmSync(dir, { recursive: true, force: true });
+}

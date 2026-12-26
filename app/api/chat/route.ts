@@ -1,0 +1,75 @@
+import { NextRequest } from 'next/server';
+import { providerConfig } from '../../../lib/provider';
+import { getSettings, reserveMessage, recordUsage } from '../../../lib/platform-store.mjs';
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+export async function POST(request: NextRequest) {
+  const { key, base, models } = providerConfig();
+  if (!key) return Response.json({ error: 'O serviço de IA está aguardando configuração do proprietário.' }, { status: 503 });
+  const client = request.cookies.get('nexora-client')?.value;
+  if (!client) return Response.json({ error: 'Recarregue a página para iniciar uma sessão.' }, { status: 400 });
+  try {
+    const body = await request.json();
+    if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 200)
+      return Response.json({ error: 'Conversa inválida.' }, { status: 400 });
+    const messages = body.messages.filter((m: { role?: string; content?: unknown }) =>
+      (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .map((m: { role: string; content: string }) => ({ role: m.role, content: m.content.slice(0, 150000) }));
+    if (!messages.length) return Response.json({ error: 'Conversa inválida.' }, { status: 400 });
+    const settings = await getSettings();
+    const fallback = models.includes(settings.defaultModel) ? settings.defaultModel : models[0];
+    const model = models.includes(body.model) ? body.model : fallback;
+    if (!await reserveMessage(client, model)) return Response.json({ error: 'Você atingiu o limite diário do seu plano. Tente novamente amanhã.' }, { status: 429 });
+    const profile = typeof body.instructions === 'string' ? body.instructions.slice(0, 4000) : '';
+    const detail = body.detail === 'concise' ? 'Prefira respostas concisas.' : body.detail === 'detailed' ? 'Explique com detalhes quando útil.' : '';
+    const instruction = [detail, profile].filter(Boolean).join('\n');
+    let upstream: Response;
+    try {
+      upstream = await fetch(base + '/chat/completions', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, stream: true, ...(process.env.OPENAI_STREAM_USAGE === 'false' ? {} : { stream_options: { include_usage: true } }),
+          messages: [...(instruction ? [{ role: 'system', content: instruction }] : []), ...messages] }),
+        signal: request.signal,
+      });
+    } catch {
+      await recordUsage(model, null, settings.prices[model], false).catch(() => {});
+      return Response.json({ error: 'Não foi possível conectar ao serviço de IA. Tente novamente.' }, { status: 502 });
+    }
+    if (!upstream.ok || !upstream.body) {
+      await recordUsage(model, null, settings.prices[model], false).catch(() => {});
+      return Response.json({ error: 'O serviço de IA está temporariamente indisponível. Tente novamente.' }, { status: 502 });
+    }
+    const reader = upstream.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', usage: { input: number; output: number } | null = null, finalized = false, hasText = false;
+    const finish = async (completed: boolean) => {
+      if (finalized) return;
+      finalized = true;
+      await recordUsage(model, usage, settings.prices[model], completed && hasText).catch(() => {});
+    };
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { value, done } = await reader.read();
+          if (done) { await finish(true); controller.close(); return; }
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n'); buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            try {
+              const event = JSON.parse(line.slice(5).trim());
+              if (event.usage && Number.isFinite(event.usage.prompt_tokens) && Number.isFinite(event.usage.completion_tokens))
+                usage = { input: event.usage.prompt_tokens, output: event.usage.completion_tokens };
+              if (event.choices?.[0]?.delta?.content) hasText = true;
+            } catch { /* SSE control events */ }
+          }
+          controller.enqueue(value);
+        } catch (error) { await finish(false); controller.error(error); }
+      },
+      async cancel() { await reader.cancel().catch(() => {}); await finish(false); },
+    });
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' } });
+  } catch {
+    return Response.json({ error: 'O serviço está temporariamente indisponível. Tente novamente mais tarde.' }, { status: 503 });
+  }
+}

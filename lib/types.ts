@@ -1,0 +1,6 @@
+export type Attachment = { id: string; name: string; type: string; size: number; content: string };
+export type Message = { id: string; role: 'user' | 'assistant'; content: string; attachments?: Attachment[]; error?: boolean; rating?: number; usage?: { input: number; output: number }; versions?: string[]; versionIndex?: number };
+export type Conversation = { id: string; title: string; createdAt: number; updatedAt: number; messages: Message[]; pinned: boolean; model?: string; archived?: boolean; temporary?: boolean; workspaceId?: string };
+export type Workspace = { id: string; name: string; description: string; color: string };
+export type Preferences = { theme: 'dark' | 'light' | 'system' | 'eclipse' | 'aurora' | 'obsidian'; animations: boolean; language: 'pt' | 'en'; detail: 'balanced' | 'concise' | 'detailed'; name?: string; instructions?: string; profile?: string; fontSize?: number; compact?: boolean; avatars?: boolean; accent?: string; formal?: boolean; examples?: boolean; steps?: boolean; memoryEnabled?: boolean; memories?: string[]; enterSend?: boolean; autoScroll?: boolean; contrast?: boolean; effects?: boolean; voice?: string; rate?: number; volume?: number };
+export const defaults: Preferences = { theme: 'dark', animations: true, language: 'pt', detail: 'balanced' };
