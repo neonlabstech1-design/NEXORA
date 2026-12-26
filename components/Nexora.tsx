@@ -170,7 +170,7 @@ export default function Nexora() {
       const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: payload, model: chosen, detail: prefs.detail, instructions: responseInstructions(prefs) }), signal: abort.signal });
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Falha na conexão com o provedor. Tente novamente.'); }
       if (!response.body) throw new Error('O provedor retornou uma resposta vazia.');
-      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
+        const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '', receivedText = false;
       while (true) {
         const { value, done } = await reader.read(); if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -180,12 +180,14 @@ export default function Nexora() {
           const data = line.slice(5).trim(); if (!data || data === '[DONE]') continue;
           try {
             const chunk = JSON.parse(data); const part = chunk.choices?.[0]?.delta?.content;
-            if (typeof part === 'string') append(part);
+            if (chunk.error || chunk.choices?.[0]?.error) { await reader.cancel(); throw new Error('O modelo ficou indisponível. Tente novamente ou escolha outro modelo.'); }
+            if (typeof part === 'string' && part) { receivedText = true; append(part); }
             if (Number.isFinite(chunk.usage?.prompt_tokens) && Number.isFinite(chunk.usage?.completion_tokens))
               update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, usage: { input: chunk.usage.prompt_tokens, output: chunk.usage.completion_tokens } } : m) }));
-          } catch { /* Ignore non-JSON events */ }
+          } catch (error) { if (error instanceof SyntaxError) continue; throw error; }
         }
       }
+      if (!receivedText) throw new Error('O modelo não retornou texto. Tente novamente ou escolha outro modelo.');
     } catch (err) {
       if (!abort.signal.aborted) { setCoreState('error'); update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, error: true, content: err instanceof Error ? err.message : 'Falha na conexão.' } : m) })); }
     } finally {

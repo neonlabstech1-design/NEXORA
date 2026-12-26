@@ -45,4 +45,6 @@ O teste usa um provedor simulado local e armazenamento temporário. Respostas re
 
 ## Publicação
 
+Para usar o OpenRouter, siga o [guia de configuração](docs/OPENROUTER.md).
+
 Consulte [docs/PROPRIETARIO.md](docs/PROPRIETARIO.md) para configurar provedor, armazenamento persistente, painel e Vercel. O projeto está preparado para integração Git. Nenhuma implantação foi executada.

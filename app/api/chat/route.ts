@@ -1,14 +1,17 @@
 import { NextRequest } from 'next/server';
-import { providerConfig } from '../../../lib/provider';
+import { providerConfig, discoverModels } from '../../../lib/provider';
 import { getSettings, reserveMessage, recordUsage } from '../../../lib/platform-store.mjs';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 export async function POST(request: NextRequest) {
-  const { key, base, models } = providerConfig();
+  const config = providerConfig();
+  const { key, base } = config;
   if (!key) return Response.json({ error: 'O serviço de IA está aguardando configuração do proprietário.' }, { status: 503 });
   const client = request.cookies.get('nexora-client')?.value;
   if (!client) return Response.json({ error: 'Recarregue a página para iniciar uma sessão.' }, { status: 400 });
   try {
+    const { models, prices } = await discoverModels(config);
+    if (!models.length) return Response.json({ error: 'Nenhum modelo disponível no momento.' }, { status: 503 });
     const body = await request.json();
     if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 200)
       return Response.json({ error: 'Conversa inválida.' }, { status: 400 });
@@ -41,11 +44,11 @@ export async function POST(request: NextRequest) {
     }
     const reader = upstream.body.getReader();
     const decoder = new TextDecoder();
-    let buffer = '', usage: { input: number; output: number } | null = null, finalized = false, hasText = false;
+    let buffer = '', usage: { input: number; output: number } | null = null, reportedCost: number | undefined, finalized = false, hasText = false, streamError = false;
     const finish = async (completed: boolean) => {
       if (finalized) return;
       finalized = true;
-      await recordUsage(model, usage, settings.prices[model], completed && hasText).catch(() => {});
+      await recordUsage(model, usage, settings.prices[model] || prices[model], completed && hasText && !streamError, reportedCost).catch(() => {});
     };
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
@@ -60,6 +63,8 @@ export async function POST(request: NextRequest) {
               const event = JSON.parse(line.slice(5).trim());
               if (event.usage && Number.isFinite(event.usage.prompt_tokens) && Number.isFinite(event.usage.completion_tokens))
                 usage = { input: event.usage.prompt_tokens, output: event.usage.completion_tokens };
+              if (Number.isFinite(event.usage?.cost) && event.usage.cost >= 0) reportedCost = event.usage.cost;
+              if (event.error || event.choices?.[0]?.error) streamError = true;
               if (event.choices?.[0]?.delta?.content) hasText = true;
             } catch { /* SSE control events */ }
           }

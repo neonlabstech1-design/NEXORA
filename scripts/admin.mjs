@@ -2,18 +2,15 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import nextEnv from '@next/env';
 import { getDashboard, saveSettings, assignPlan, storageMode } from '../lib/platform-store.mjs';
+import { providerConfig, discoverModels } from '../lib/provider.mjs';
 nextEnv.loadEnvConfig(process.cwd());
 const html = readFileSync(new URL('./admin.html', import.meta.url), 'utf8');
 async function provider() {
-  const key = process.env.OPENAI_API_KEY;
+  const config = providerConfig();
+  const { key } = config;
   if (!key) return { status: 'pending', models: [] };
-  const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
   try {
-    const response = await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) throw new Error();
-    const data = await response.json();
-    const configured = (process.env.OPENAI_MODELS || process.env.OPENAI_MODEL || 'gpt-4o-mini').split(',').map(s => s.trim());
-    const models = configured.filter(id => data.data?.some(m => m.id === id));
+    const { models } = await discoverModels(config);
     return { status: models.length ? 'available' : 'unavailable', models };
   } catch { return { status: 'unavailable', models: [] }; }
 }
