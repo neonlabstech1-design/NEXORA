@@ -7,11 +7,11 @@ export async function GET(request: NextRequest) {
   const config = providerConfig();
   const { key } = config;
   const client = request.cookies.get('nexora-client')?.value || randomUUID();
-  let result = { configured: !!key, models: [] as string[], defaultModel: '', unavailable: false };
+  let result = { configured: !!key, models: [] as string[], visionModels: [] as string[], defaultModel: '', unavailable: false };
   if (key) {
     try {
-      const [settings, { models: selected }] = await Promise.all([getSettings(), discoverModels(config)]);
-      result = { configured: true, models: selected, defaultModel: selected.includes(settings.defaultModel) ? settings.defaultModel : selected[0] || '', unavailable: !selected.length };
+      const [settings, { models: selected, visionModels }] = await Promise.all([getSettings(), discoverModels(config)]);
+      result = { configured: true, models: selected, visionModels, defaultModel: selected.includes(settings.defaultModel) ? settings.defaultModel : selected[0] || '', unavailable: !selected.length };
     } catch { result.unavailable = true; }
   }
   const response = NextResponse.json({ ...result, client });

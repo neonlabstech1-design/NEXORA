@@ -6,6 +6,7 @@ import { ReadAloud } from './Voice';
 import { defaults, type Preferences } from '../lib/types';
 import { profiles } from '../lib/preferences';
 import { translate } from '../lib/i18n';
+import { AUTO_MODEL, modelRole } from '../lib/model-roles';
 
 const sections = [
   ['Aparência', Palette, 'Temas, fontes e apresentação'],
@@ -74,7 +75,7 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
         </>}
         {tab === 'Modelos' && <>
           <p>{configured ? (models.length ? 'Serviço disponível.' : 'Serviço temporariamente indisponível.') : 'O serviço aguarda configuração do proprietário.'}</p>
-          {!!models.length && <label>Modelo desta conversa<select value={model} onChange={e => onModel(e.target.value)}>{models.map(m => <option key={m}>{m}</option>)}</select></label>}
+          {!!models.length && <label>Modelo desta conversa<select value={model} onChange={e => onModel(e.target.value)}><option value={AUTO_MODEL}>Nexora Automático</option>{models.map(m => <option key={m} value={m}>{m} · {modelRole(m, false)}</option>)}</select></label>}
           <p>Os modelos disponíveis são definidos pelo proprietário da plataforma.</p>
         </>}
         {tab === 'Memória' && <>

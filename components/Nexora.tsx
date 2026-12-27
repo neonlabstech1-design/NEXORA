@@ -7,6 +7,8 @@ import { Modal } from './Modal';
 import { Settings } from './Settings';
 import { Canvas, type CanvasSeed } from './Canvas';
 import { responseInstructions } from '../lib/preferences';
+import { AUTO_MODEL, modelRole } from '../lib/model-roles';
+import { visualFrames } from '../lib/visual-attachments';
 import { Microphone, ReadAloud } from './Voice';
 import { defaults, type Attachment, type Conversation, type Message, type Preferences, type Workspace } from '../lib/types';
 import { translate } from '../lib/i18n';
@@ -46,6 +48,7 @@ export default function Nexora() {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [models, setModels] = useState<string[]>([]);
+  const [visionModels, setVisionModels] = useState<string[]>([]);
   const [model, setModel] = useState('');
   const [defaultModel, setDefaultModel] = useState('');
   const [canvas, setCanvas] = useState<{ scope: string; seed?: CanvasSeed; instance: number } | null>(null);
@@ -92,8 +95,8 @@ export default function Nexora() {
     const response = await fetch('/api/config', { cache: 'no-store' });
     if (!response.ok) throw new Error('Serviço temporariamente indisponível.');
     const d = await response.json();
-    setConfigured(d.configured); setUnavailable(!!d.unavailable); setModels(d.models || []);
-    setDefaultModel(d.defaultModel || ''); setModel(m => d.models?.includes(m) ? m : d.defaultModel || '');
+    setConfigured(d.configured); setUnavailable(!!d.unavailable); setModels(d.models || []); setVisionModels(d.visionModels || []);
+    setDefaultModel(AUTO_MODEL); setModel(m => m === AUTO_MODEL || d.models?.includes(m) ? m : d.models?.length ? AUTO_MODEL : '');
     return d as { configured: boolean; unavailable: boolean; models: string[]; defaultModel: string };
   }, []);
 
@@ -153,7 +156,7 @@ export default function Nexora() {
       setTemporary(false);
       stop(); setActive(id); setDraft(''); setFiles([]); setFileError(''); setAtBottom(true); setCanvas(null); setSelection(null);
       const savedModel = conversations.find(c => c.id === id)?.model;
-      if (savedModel && models.includes(savedModel)) setModel(savedModel);
+      if (savedModel && (savedModel === AUTO_MODEL || models.includes(savedModel))) setModel(savedModel);
     }
     setMobileMenu(false); setMenu(null);
   };
@@ -168,13 +171,22 @@ export default function Nexora() {
       const status = !configured || unavailable ? await refreshConfig() : { configured, unavailable, models, defaultModel };
       if (!status.configured) throw new Error('O serviço de IA está aguardando configuração do proprietário. Tente novamente mais tarde.');
       if (status.unavailable) throw new Error('O serviço de IA está temporariamente indisponível. Tente novamente mais tarde.');
-      chosen = status.models.includes(chosen) ? chosen : status.defaultModel;
+      chosen = chosen === AUTO_MODEL || status.models.includes(chosen) ? chosen : AUTO_MODEL;
       update(id, c => ({ ...c, model: chosen }));
+      let visualBudget = 8;
+      const visualsByMessage = new Map<string, string[]>();
+      for (const m of [...messages].reverse()) {
+        const frames = (m.attachments || []).flatMap(f => f.visuals || []).slice(0, visualBudget);
+        visualsByMessage.set(m.id, frames); visualBudget -= frames.length;
+      }
       const payload = messages.filter(m => !m.error).map(m => ({
-        role: m.role, content: m.content + (m.attachments || []).map(f => '\n\n--- ' + f.name + ' ---\n' + f.content).join('')
+        role: m.role, content: m.content + (m.attachments || []).map(f => '\n\n--- ' + f.name + ' ---\n' + f.content).join(''),
+        visuals: visualsByMessage.get(m.id) || [],
       }));
       const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: payload, model: chosen, detail: prefs.detail, instructions: responseInstructions(prefs) }), signal: abort.signal });
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Falha na conexão com o provedor. Tente novamente.'); }
+      const usedModel = response.headers.get('X-Nexora-Model');
+      if (usedModel) update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, modelUsed: usedModel } : m) }));
       if (!response.body) throw new Error('O provedor retornou uma resposta vazia.');
         const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '', receivedText = false;
       while (true) {
@@ -222,6 +234,15 @@ export default function Nexora() {
     setFileError(''); setProcessing(true);
     const added: Attachment[] = [];
     for (const f of Array.from(list)) {
+      if (f.type.startsWith('image/') || f.type.startsWith('video/')) {
+        if (f.size > 50 * 1024 * 1024) { setFileError('A mídia excede o limite de 50 MB.'); continue; }
+        if (files.length + added.length >= 5) { setFileError('É possível anexar até 5 arquivos.'); break; }
+        try {
+          const visuals = await visualFrames(f);
+          added.push({ id: uid(), name: f.name, type: f.type, size: f.size, visuals, content: f.type.startsWith('video/') ? 'Vídeo: quatro quadros amostrados, sem áudio.' : 'Imagem anexada.' });
+        } catch { setFileError('Não foi possível ler a mídia ' + f.name + '.'); }
+        continue;
+      }
       if (!allowed.test(f.name)) { setFileError('Formato incompatível: ' + f.name + '. Use arquivos de texto ou código.'); continue; }
       if (f.size > 100000) { setFileError('O arquivo ' + f.name + ' excede o limite de 100 KB.'); continue; }
       if (files.length + added.length >= 5) { setFileError('É possível anexar até 5 arquivos.'); break; }
@@ -303,7 +324,7 @@ export default function Nexora() {
       <div className="composer-tools">
         <div className="composer-left"><button className="attach-button" title={t('Anexar arquivo')} aria-label={t('Anexar arquivo')} onClick={() => fileRef.current?.click()}><Paperclip size={19}/></button>
           <Microphone language={prefs.language} onText={text => setDraft(d => (d + ' ' + text).trim())} onNotice={setNotice}/>
-          <input ref={fileRef} type="file" multiple hidden accept=".txt,.md,.csv,.json,.ts,.tsx,.js,.jsx,.py,.html,.css,.xml,.yaml,.yml,.sql" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }}/>
+          <input ref={fileRef} type="file" multiple hidden accept="image/*,video/*,.txt,.md,.csv,.json,.ts,.tsx,.js,.jsx,.py,.html,.css,.xml,.yaml,.yml,.sql" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }}/>
           {processing && <span className="processing"><LoaderCircle size={14} className="spin"/> Processando…</span>}
         </div>
         {generating ? <button className="send-button" title={t('Parar geração')} aria-label={t('Parar geração')} onClick={stop}><Square size={16} fill="currentColor"/></button>
@@ -371,7 +392,8 @@ export default function Nexora() {
           <button className="icon-button" title="Central de comandos (Ctrl+K)" aria-label="Central de comandos" onClick={() => { setCommands(true); setCommandQuery(''); }}><Command size={18}/></button>
           <button className="icon-button" title="Nexora Canvas" aria-label="Abrir Canvas" onClick={() => openCanvas()}><PanelsTopLeft size={18}/></button>
           {models.length ? <div className="model-select"><Sparkles size={15}/><select aria-label={t('Selecionar modelo')} value={model} onChange={e => setModel(e.target.value)} disabled={generating}>
-            {models.map(m => <option key={m} value={m}>{m}</option>)}
+            <option value={AUTO_MODEL}>Nexora Automático</option>
+            {models.map(m => <option key={m} value={m}>{m} · {modelRole(m, visionModels.includes(m))}</option>)}
           </select><ChevronDown size={14}/></div> : <button className="model-select" onClick={() => openSettings('Provedor')} title={t('Provedor')}><Sparkles size={15}/><span>{t('Modelo padrão')}</span><ChevronDown size={14}/></button>}
           {current && <div className="menu-anchor"><button className="icon-button" aria-label={t('Opções da conversa')} onClick={e => { e.stopPropagation(); setMenu(menu === 'header' ? null : 'header'); }}><MoreHorizontal size={20}/></button>
             {menu === 'header' && <div className="dropdown right" onClick={e => e.stopPropagation()}>
@@ -401,11 +423,12 @@ export default function Nexora() {
             const s = window.getSelection()?.toString().trim(); setSelection(s ? { text: s, message: m.id } : null);
           }}>
             {m.role === 'assistant' && prefs.avatars !== false && <div className={'assistant-avatar' + (generating && m.id === current.messages.at(-1)?.id ? ' generating' : '')}><BrandMark/></div>}
-            <div className="message-body">{m.role === 'assistant' && <div className="assistant-name">Nexora AI</div>}
+            <div className="message-body">{m.role === 'assistant' && <div className="assistant-name" title={m.modelUsed}>Nexora AI</div>}
               {m.error ? <div className="response-error" role="alert"><CircleHelp size={18}/><span>{t(m.content)}</span><button onClick={() => regenerate(m.id)}>Tentar novamente</button></div>
                 : m.content ? (m.role === 'assistant' ? <Markdown content={m.content}/> : <div className="user-text">{m.content}</div>) : generating ? <div className="typing" aria-label="Gerando resposta"><i/><i/><i/></div> : null}
-              {!!m.attachments?.length && <div className="attachments">{m.attachments.map(f => <details className="attachment" key={f.id}><summary><FileText size={15}/> {f.name}</summary><pre>{f.content}</pre></details>)}</div>}
+              {!!m.attachments?.length && <div className="attachments">{m.attachments.map(f => <details className="attachment" key={f.id}><summary><FileText size={15}/> {f.name}</summary><pre>{f.content}</pre>{f.visuals?.map((src, i) => <img key={i} src={src} alt={'Quadro ' + (i + 1)} style={{ width: 100, borderRadius: 6, margin: 3 }}/>)}</details>)}</div>}
               {m.usage && <small className="usage-label">{m.usage.input} tokens de entrada · {m.usage.output} de saída</small>}
+              {m.modelUsed && <small className="usage-label">Modelo · {m.modelUsed}</small>}
               {!generating && <div className="message-actions">{m.role === 'assistant' ? <>
                 {!!m.versions && m.versions.length > 1 && <span className="version-controls">
                   <button aria-label="Versão anterior" disabled={!m.versionIndex} onClick={() => update(current.id, c => ({ ...c, messages: c.messages.map(x => x.id === m.id ? { ...x, versionIndex: (x.versionIndex || 0)-1, content: x.versions![(x.versionIndex || 0)-1] } : x) }))}>‹</button>

@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server';
 import { providerConfig, discoverModels } from '../../../lib/provider';
 import { getSettings, reserveMessage, recordUsage } from '../../../lib/platform-store.mjs';
+import { AUTO_MODEL, chooseModel } from '../../../lib/model-roles';
+import { companyContext } from '../../../lib/company';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 export async function POST(request: NextRequest) {
@@ -10,29 +12,44 @@ export async function POST(request: NextRequest) {
   const client = request.cookies.get('nexora-client')?.value;
   if (!client) return Response.json({ error: 'Recarregue a página para iniciar uma sessão.' }, { status: 400 });
   try {
-    const { models, prices } = await discoverModels(config);
+    const { models, prices, visionModels } = await discoverModels(config);
     if (!models.length) return Response.json({ error: 'Nenhum modelo disponível no momento.' }, { status: 503 });
     const body = await request.json();
     if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 200)
       return Response.json({ error: 'Conversa inválida.' }, { status: 400 });
     const messages = body.messages.filter((m: { role?: string; content?: unknown }) =>
       (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-      .map((m: { role: string; content: string }) => ({ role: m.role, content: m.content.slice(0, 150000) }));
+      .map((m: { role: string; content: string; visuals?: unknown }) => ({
+        role: m.role, text: m.content.slice(0, 150000),
+        visuals: m.role === 'user' && Array.isArray(m.visuals) ? m.visuals.filter((v): v is string =>
+          typeof v === 'string' && v.length <= 300000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v)).slice(0, 8) : [],
+      }));
     if (!messages.length) return Response.json({ error: 'Conversa inválida.' }, { status: 400 });
     const settings = await getSettings();
     const fallback = models.includes(settings.defaultModel) ? settings.defaultModel : models[0];
-    const model = models.includes(body.model) ? body.model : fallback;
+    const hasVisual = messages.some((m: { visuals: string[] }) => m.visuals.length > 0);
+    const prompt = messages.filter((m: { role: string }) => m.role === 'user').at(-1)?.text || '';
+    const model = body.model === AUTO_MODEL ? chooseModel(models, visionModels, prompt, hasVisual, fallback) : models.includes(body.model) ? body.model : fallback;
+    if (!model || (hasVisual && !visionModels.includes(model)))
+      return Response.json({ error: 'Este modelo não aceita imagens. Selecione Nexora Automático ou um modelo de visão disponível.' }, { status: 400 });
+    const messagesForProvider = messages.map((m: { role: string; text: string; visuals: string[] }) => ({
+      role: m.role,
+      content: m.visuals.length ? [
+        { type: 'text', text: m.text || 'Descreva os quadros visuais fornecidos.' },
+        ...m.visuals.map(url => ({ type: 'image_url', image_url: { url } })),
+      ] : m.text,
+    }));
     if (!await reserveMessage(client, model)) return Response.json({ error: 'Você atingiu o limite diário do seu plano. Tente novamente amanhã.' }, { status: 429 });
     const profile = typeof body.instructions === 'string' ? body.instructions.slice(0, 4000) : '';
     const detail = body.detail === 'concise' ? 'Prefira respostas concisas.' : body.detail === 'detailed' ? 'Explique com detalhes quando útil.' : '';
     const identity = 'Você é a assistente da plataforma Nexora AI. Seu nome de apresentação é Nexora AI. Quando perguntarem seu nome, apresente-se como Nexora AI. Se perguntarem sobre o modelo subjacente ou seu fornecedor, explique com honestidade o que souber, sem inventar a origem do modelo.';
-    const instruction = [detail, profile, identity].filter(Boolean).join('\n');
+    const instruction = [detail, profile, identity, companyContext()].filter(Boolean).join('\n');
     let upstream: Response;
     try {
       upstream = await fetch(base + '/chat/completions', {
         method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, stream: true, ...(process.env.OPENAI_STREAM_USAGE === 'false' ? {} : { stream_options: { include_usage: true } }),
-          messages: [...(instruction ? [{ role: 'system', content: instruction }] : []), ...messages] }),
+          messages: [...(instruction ? [{ role: 'system', content: instruction }] : []), ...messagesForProvider] }),
         signal: request.signal,
       });
     } catch {
@@ -74,7 +91,7 @@ export async function POST(request: NextRequest) {
       },
       async cancel() { await reader.cancel().catch(() => {}); await finish(false); },
     });
-    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' } });
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Nexora-Model': model } });
   } catch {
     return Response.json({ error: 'O serviço está temporariamente indisponível. Tente novamente mais tarde.' }, { status: 503 });
   }

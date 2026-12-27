@@ -27,7 +27,7 @@ const mock = http.createServer(async (req, res) => {
   }
   if (req.url === '/v1/models') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ data: [{ id: 'local-test-model' }] }));
+    res.end(JSON.stringify({ data: [{ id: 'local-test-model', architecture: { input_modalities: ['text', 'image'] } }] }));
     return;
   }
   if (req.url === '/v1/chat/completions') {
@@ -38,6 +38,8 @@ const mock = http.createServer(async (req, res) => {
     assert.equal(data.stream, true);
     assert.equal(data.messages[0].role, 'system');
     assert.ok(data.messages[0].content.includes('Nexora AI'));
+    assert.ok(data.messages[0].content.includes('https://neonlabs.vercel.app/'));
+    assert.ok(data.messages[0].content.includes('Neon Sheld'));
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Olá, ' } }] }) + '\n\n');
     res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Nexora!' } }] }) + '\n\ndata: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 4 } }) + '\n\ndata: [DONE]\n\n');
@@ -77,6 +79,15 @@ try {
     body: JSON.stringify({ model: 'local-test-model', messages: [{ role: 'user', content: 'Teste' }] }),
   });
   assert.equal(limited.status, 429);
+  const visualConfig = await fetch('http://127.0.0.1:3101/api/config');
+  const visualCookie = visualConfig.headers.get('set-cookie')?.split(';')[0];
+  const visual = await fetch('http://127.0.0.1:3101/api/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: visualCookie },
+    body: JSON.stringify({ model: 'nexora/auto', messages: [{ role: 'user', content: 'Descreva a imagem', visuals: ['data:image/jpeg;base64,YWJj'] }] }),
+  });
+  assert.equal(visual.status, 200);
+  assert.equal(visual.headers.get('X-Nexora-Model'), 'local-test-model');
+  await visual.text();
   const voices = await (await fetch('http://127.0.0.1:3101/api/voice')).json();
   assert.equal(voices.voices[0].name, 'Voz de teste');
   const voice = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ text: 'Olá', voice: 'testvoice123' }) });
