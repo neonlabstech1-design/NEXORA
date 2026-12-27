@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDashboard, saveSettings } from '../lib/platform-store.mjs';
+import './test-chat-provider.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'nexora-test-'));
 process.env.NEXORA_DATA_DIR = dir;
 process.env.UPSTASH_REDIS_REST_URL = '';

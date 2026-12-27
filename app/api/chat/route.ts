@@ -3,11 +3,12 @@ import { providerConfig, discoverModels } from '../../../lib/provider';
 import { getSettings, reserveMessage, recordUsage } from '../../../lib/platform-store.mjs';
 import { AUTO_MODEL, chooseModel } from '../../../lib/model-roles';
 import { companyContext } from '../../../lib/company';
+import { providerError, requestCompletion } from '../../../lib/chat-provider';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   const config = providerConfig();
-  const { key, base } = config;
+  const { key } = config;
   if (!key) return Response.json({ error: 'O serviço de IA está aguardando configuração do proprietário.' }, { status: 503 });
   const client = request.cookies.get('nexora-client')?.value;
   if (!client) return Response.json({ error: 'Recarregue a página para iniciar uma sessão.' }, { status: 400 });
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const fallback = models.includes(settings.defaultModel) ? settings.defaultModel : models[0];
     const hasVisual = messages.some((m: { visuals: string[] }) => m.visuals.length > 0);
     const prompt = messages.filter((m: { role: string }) => m.role === 'user').at(-1)?.text || '';
-    const model = body.model === AUTO_MODEL ? chooseModel(models, visionModels, prompt, hasVisual, fallback) : models.includes(body.model) ? body.model : fallback;
+    let model = body.model === AUTO_MODEL ? chooseModel(models, visionModels, prompt, hasVisual, fallback) : models.includes(body.model) ? body.model : fallback;
     if (!model || (hasVisual && !visionModels.includes(model)))
       return Response.json({ error: 'Este modelo não aceita imagens. Selecione Nexora Automático ou um modelo de visão disponível.' }, { status: 400 });
     const messagesForProvider = messages.map((m: { role: string; text: string; visuals: string[] }) => ({
@@ -44,23 +45,23 @@ export async function POST(request: NextRequest) {
     const detail = body.detail === 'concise' ? 'Prefira respostas concisas.' : body.detail === 'detailed' ? 'Explique com detalhes quando útil.' : '';
     const identity = 'Você é a assistente da plataforma Nexora AI. Seu nome de apresentação é Nexora AI. Quando perguntarem seu nome, apresente-se como Nexora AI. Se perguntarem sobre o modelo subjacente ou seu fornecedor, explique com honestidade o que souber, sem inventar a origem do modelo.';
     const instruction = [detail, profile, identity, companyContext()].filter(Boolean).join('\n');
-    let upstream: Response;
+    const free = (id: string) => id === 'openrouter/free' || id.endsWith(':free');
+    const backup = config.router && body.model === AUTO_MODEL && free(model)
+      ? (hasVisual ? visionModels.find((id: string) => id !== model && free(id)) : model !== 'openrouter/free' && models.includes('openrouter/free') ? 'openrouter/free' : undefined)
+      : undefined;
+    let result: Awaited<ReturnType<typeof requestCompletion>>;
     try {
-      upstream = await fetch(base + '/chat/completions', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, stream: true, ...(process.env.OPENAI_STREAM_USAGE === 'false' ? {} : { stream_options: { include_usage: true } }),
-          messages: [...(instruction ? [{ role: 'system', content: instruction }] : []), ...messagesForProvider] }),
-        signal: request.signal,
-      });
+      result = await requestCompletion(config, model, [{ role: 'system', content: instruction }, ...messagesForProvider], request.signal, backup);
     } catch {
-      await recordUsage(model, null, settings.prices[model], false).catch(() => {});
-      return Response.json({ error: 'Não foi possível conectar ao serviço de IA. Tente novamente.' }, { status: 502 });
+      return Response.json({ error: 'A solicitação foi interrompida.' }, { status: 499 });
     }
-    if (!upstream.ok || !upstream.body) {
+    if (!result.response?.body) {
       await recordUsage(model, null, settings.prices[model], false).catch(() => {});
-      return Response.json({ error: 'O serviço de IA está temporariamente indisponível. Tente novamente.' }, { status: 502 });
+      return Response.json({ error: providerError(result.status), providerStatus: result.status }, { status: result.status === 429 ? 429 : 502 });
     }
-    const reader = upstream.body.getReader();
+    model = result.model;
+    const upstream = result.response;
+    const reader = upstream.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = '', usage: { input: number; output: number } | null = null, reportedCost: number | undefined, finalized = false, hasText = false, streamError = false;
     const finish = async (completed: boolean) => {
