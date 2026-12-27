@@ -39,7 +39,9 @@ const mock = http.createServer(async (req, res) => {
     assert.equal(data.messages[0].role, 'system');
     assert.ok(data.messages[0].content.includes('Nexora AI'));
     assert.ok(data.messages[0].content.includes('https://neonlabs.vercel.app/'));
-    assert.ok(data.messages[0].content.includes('Neon Sheld'));
+    assert.ok(data.messages[0].content.includes('NeonShield'));
+    assert.ok(data.messages[0].content.includes('Murillo Henrique'));
+    assert.ok(data.messages[0].content.includes('Ketlyn Gabriely'));
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Olá, ' } }] }) + '\n\n');
     res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Nexora!' } }] }) + '\n\ndata: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 4 } }) + '\n\ndata: [DONE]\n\n');
