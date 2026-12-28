@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { providerConfig, discoverModels } from '../../../lib/provider';
 import { getSettings, reserveMessage, recordUsage } from '../../../lib/platform-store.mjs';
 import { AUTO_MODEL, chooseModel } from '../../../lib/model-roles';
+import { wellbeingInstruction } from '../../../lib/wellbeing';
 import { companyContext } from '../../../lib/company';
 import { providerError, requestCompletion } from '../../../lib/chat-provider';
 export const runtime = 'nodejs';
@@ -44,7 +45,8 @@ export async function POST(request: NextRequest) {
     const profile = typeof body.instructions === 'string' ? body.instructions.slice(0, 4000) : '';
     const detail = body.detail === 'concise' ? 'Prefira respostas concisas.' : body.detail === 'detailed' ? 'Explique com detalhes quando útil.' : '';
     const identity = 'Você é a assistente da plataforma Nexora AI. Seu nome de apresentação é Nexora AI. Quando perguntarem seu nome, apresente-se como Nexora AI. Se perguntarem sobre o modelo subjacente ou seu fornecedor, explique com honestidade o que souber, sem inventar a origem do modelo.';
-    const instruction = [detail, profile, identity, companyContext()].filter(Boolean).join('\n');
+    const wellbeing = wellbeingInstruction(messages.filter((m: { role: string }) => m.role === 'user').map((m: { text: string }) => m.text));
+    const instruction = [detail, profile, identity, companyContext(), wellbeing].filter(Boolean).join('\n');
     const free = (id: string) => id === 'openrouter/free' || id.endsWith(':free');
     const backup = config.router && body.model === AUTO_MODEL && free(model)
       ? (hasVisual ? visionModels.find((id: string) => id !== model && free(id)) : model !== 'openrouter/free' && models.includes('openrouter/free') ? 'openrouter/free' : undefined)

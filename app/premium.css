@@ -111,3 +111,48 @@ body { font-family:"Geist Variable","Segoe UI",Arial,sans-serif; letter-spacing:
 /* Cabeçalho do celular sem quebrar linha */
 .header-name,.model-select span { white-space:nowrap; }
 @media (max-width:760px) { .header-name,.header-divider { display:none; } }
+
+/* Abertura e boas-vindas */
+.intro { position:fixed; inset:0; z-index:60; overflow:auto; display:flex; background:var(--bg); transition:opacity .4s var(--ease),transform .4s var(--ease); }
+.intro.leaving { opacity:0; transform:scale(1.04); pointer-events:none; }
+.aurora { position:fixed; inset:0; overflow:hidden; pointer-events:none; }
+.aurora i { position:absolute; width:70vmax; height:70vmax; border-radius:50%; opacity:.5; animation:drift 14s ease-in-out infinite alternate; }
+.aurora i:nth-child(1) { left:-30vmax; top:-32vmax; background:radial-gradient(circle,rgba(139,92,246,.6),transparent 65%); }
+.aurora i:nth-child(2) { right:-32vmax; top:-10vmax; background:radial-gradient(circle,rgba(56,160,220,.45),transparent 65%); animation-delay:-5s; }
+.aurora i:nth-child(3) { left:5vmax; bottom:-45vmax; background:radial-gradient(circle,rgba(222,90,170,.38),transparent 65%); animation-delay:-9s; }
+:root[data-theme="light"] .aurora i { opacity:.35; }
+.intro-panel { position:relative; margin:auto; width:min(100%,560px); padding:48px 28px; display:flex; flex-direction:column; align-items:center; gap:22px; text-align:center; animation:rise .7s var(--ease) both; }
+.intro-panel h2 { font-size:clamp(28px,6vw,40px); font-weight:600; letter-spacing:-.04em; line-height:1.2; }
+.intro-panel p { color:var(--muted); font-size:16px; }
+.intro-panel .greeting { min-height:1.4em; font-size:clamp(48px,13vw,92px); font-weight:560; background:linear-gradient(100deg,#8b5cf6,#4d9be0 50%,#d565a8); -webkit-background-clip:text; background-clip:text; color:transparent; animation:greet 1.9s var(--ease) both; }
+.intro-mark { width:64px; height:64px; border-radius:20px; display:grid; place-items:center; background:linear-gradient(150deg,#3f3160,#1f1b33); box-shadow:var(--lift); }
+.intro-mark svg { width:50px; height:50px; }
+.intro-start { display:inline-flex; align-items:center; gap:10px; margin-top:14px; padding:15px 34px; border-radius:999px; font-size:16px; font-weight:600; color:var(--bg); background:var(--text); box-shadow:var(--lift); }
+.intro-start:hover { transform:translateY(-2px) scale(1.02); }
+.intro-skip { color:var(--dim); font-size:13px; padding:8px 14px; }
+.intro input { width:min(100%,360px); text-align:center; font-size:20px; padding:15px 20px; border-radius:999px; border:1px solid var(--glass-edge); background:var(--glass-fill); color:var(--text); }
+.intro-themes { display:flex; gap:12px; }
+.intro-themes button { display:flex; flex-direction:column; align-items:center; gap:10px; padding:12px; border-radius:18px; border:1px solid var(--glass-edge); background:var(--glass-fill); }
+.intro-themes button[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.swatch { width:72px; height:96px; border-radius:11px; border:1px solid rgba(140,140,170,.35); }
+.swatch.dark { background:linear-gradient(160deg,#2a2342,#101116); }
+.swatch.light { background:linear-gradient(160deg,#fff,#dedaf2); }
+.swatch.system { background:linear-gradient(120deg,#f4f2ff 50%,#171622 50%); }
+
+/* Pílula girando */
+.pill-stage { height:150px; width:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; perspective:600px; }
+.pill { width:40px; height:104px; border-radius:999px; overflow:hidden; display:flex; flex-direction:column; position:relative; animation:pill-spin 1.8s cubic-bezier(.65,.05,.35,.95) infinite; filter:drop-shadow(0 0 18px rgba(139,92,246,.55)); }
+.pill b { flex:1; background:linear-gradient(90deg,#5b3fc4,#b79bff 38%,#8b5cf6 62%,#4a2fa8); }
+.pill b + b { background:linear-gradient(90deg,#b9bdd4,#fff 38%,#e4e6f5 62%,#a2a6c2); }
+.pill::after { content:""; position:absolute; left:8px; top:10px; bottom:10px; width:6px; border-radius:9px; background:rgba(255,255,255,.45); }
+.pill-shadow { width:60px; height:8px; border-radius:50%; background:radial-gradient(ellipse,rgba(0,0,0,.45),transparent 70%); }
+.intro-quote { min-height:130px; display:flex; align-items:center; }
+.intro-quote figure { margin:0; animation:rise .8s var(--ease) both; }
+.intro-quote blockquote { margin:0; font-size:clamp(19px,4.6vw,25px); line-height:1.45; letter-spacing:-.02em; font-weight:500; text-wrap:balance; }
+.intro-quote figcaption { margin-top:14px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+
+@keyframes pill-spin { from { transform:rotate(25deg); } to { transform:rotate(385deg); } }
+@keyframes drift { to { transform:translate(8vmax,6vmax) scale(1.15); } }
+@keyframes greet { 0% { opacity:0; transform:translateY(18px); filter:blur(8px); } 18%,82% { opacity:1; transform:none; filter:none; } 100% { opacity:0; transform:translateY(-14px); filter:blur(6px); } }
+.no-motion .intro *,.no-motion .intro { animation:none !important; transition:none !important; }
+@media (prefers-reduced-motion:reduce) { .aurora i,.pill,.greeting,.intro-panel { animation:none !important; } }
