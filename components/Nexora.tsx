@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronsLeft, CircleHelp, Code2, FileText, Lightbulb, MessageSquare, MoreHorizontal, PanelLeft, Paperclip, PenLine, Pin, Plus, RotateCcw, Search, Settings2, Sparkles, Square, Trash2, X, Pencil, ListChecks, LoaderCircle, PanelsTopLeft, Command, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronsLeft, CircleHelp, Code2, FileText, Lightbulb, LogIn, MessageSquare, MoreHorizontal, PanelLeft, Paperclip, PenLine, Pin, Plus, RotateCcw, Search, Settings2, Sparkles, Square, Trash2, X, Pencil, ListChecks, LoaderCircle, PanelsTopLeft, Command, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { BrandMark, HeroMark } from './Brand';
 import { Markdown, CopyButton } from './Markdown';
 import { Modal } from './Modal';
@@ -378,7 +378,11 @@ export default function Nexora() {
               </div>
             </div>)}</div>)}
       </div>
-      <div className="side-bottom"><button className="profile" onClick={() => openSettings()} title={t('Configurações')}>
+      <div className="side-bottom">
+        <button className="google-login-preview" title="Login com Google ainda não disponível" onClick={() => setNotice('O login com Google ainda não está conectado.')}>
+          <LogIn size={17}/><span className="side-label">Entrar com Google</span>
+        </button>
+        <button className="profile" onClick={() => openSettings()} title={t('Configurações')}>
         <div className="profile-avatar"><BrandMark/></div><span className="profile-text side-label"><strong>{t('Espaço pessoal')}</strong><small>{t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
       </button></div>
     </aside>
