@@ -160,3 +160,35 @@ body { font-family:"Geist Variable","Segoe UI",Arial,sans-serif; letter-spacing:
 @keyframes greet { 0% { opacity:0; transform:translateY(18px); filter:blur(8px); } 18%,82% { opacity:1; transform:none; filter:none; } 100% { opacity:0; transform:translateY(-14px); filter:blur(6px); } }
 .no-motion .intro *,.no-motion .intro { animation:none !important; transition:none !important; }
 @media (prefers-reduced-motion:reduce) { .aurora i,.nexo *,.greeting,.intro-panel { animation:none !important; } }
+
+/* Modo de voz */
+.neural { width:100%; aspect-ratio:1; display:block; }
+.jarvis { position:fixed; inset:0; z-index:55; display:flex; flex-direction:column; align-items:center; overflow:auto; color:#eef0ff; background:radial-gradient(120% 90% at 50% 40%,#171338,#07070f 70%); padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom)); animation:rise .4s var(--ease) both; }
+.jarvis::before { content:""; position:fixed; inset:0; pointer-events:none; background-image:linear-gradient(rgba(130,140,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(130,140,255,.07) 1px,transparent 1px); background-size:44px 44px; -webkit-mask:radial-gradient(circle at 50% 45%,#000,transparent 72%); mask:radial-gradient(circle at 50% 45%,#000,transparent 72%); }
+.jarvis header { position:relative; width:100%; max-width:1100px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.jarvis-title { font-weight:650; letter-spacing:.34em; font-size:14px; }
+.jarvis-title small { display:block; margin-top:4px; letter-spacing:.14em; font-size:10px; font-weight:400; text-transform:uppercase; color:#9a9cc4; }
+.jarvis-hud { display:flex; gap:8px; margin:0; order:3; width:100%; justify-content:center; }
+@media (min-width:700px) { .jarvis-hud { order:0; width:auto; } }
+.jarvis-hud div { min-width:0; padding:7px 13px; border:1px solid rgba(160,165,255,.2); border-radius:11px; background:rgba(255,255,255,.04); }
+.jarvis-hud dt { font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:#8f91ba; }
+.jarvis-hud dd { margin:2px 0 0; font:12px ui-monospace,Consolas,monospace; white-space:nowrap; max-width:150px; overflow:hidden; text-overflow:ellipsis; }
+.jarvis-core { position:relative; flex-shrink:0; width:min(92vw,56vh,560px); margin:auto 0; border-radius:50%; }
+.jarvis-text { position:relative; width:100%; max-width:720px; min-height:120px; text-align:center; display:flex; flex-direction:column; gap:8px; }
+.jarvis-state { font-size:11px; letter-spacing:.3em; text-transform:uppercase; color:#8fe4ff; }
+.jarvis.speaking .jarvis-state { color:#ffa6d6; }
+.jarvis.thinking .jarvis-state { color:#cbaaff; }
+.jarvis-heard { color:#a9abd0; font-size:15px; }
+.jarvis-said { font-size:clamp(17px,4vw,22px); line-height:1.45; text-wrap:balance; }
+.jarvis-hint { color:#8f91ba; font-size:13px; }
+.jarvis-error { color:#ffb4a8; font-size:14px; }
+.jarvis footer { position:relative; display:flex; flex-wrap:wrap; justify-content:center; gap:14px; margin-top:12px; }
+.jarvis footer small { width:100%; text-align:center; font-size:11px; color:#6f7199; }
+.jarvis-button { display:grid; place-items:center; width:42px; height:42px; border-radius:50%; border:1px solid rgba(170,175,255,.25); background:rgba(255,255,255,.06); color:inherit; transition:transform .2s var(--ease),background .2s; }
+.jarvis-button:hover { transform:scale(1.06); background:rgba(255,255,255,.12); }
+.jarvis-button.big { width:58px; height:58px; }
+.jarvis-button[aria-pressed="true"] { background:linear-gradient(135deg,#8b5cf6,#3d8fe0); border-color:transparent; box-shadow:0 0 30px rgba(120,110,250,.55); }
+.voice-mode-button { display:inline-flex; align-items:center; gap:7px; height:38px; padding:0 14px; margin-left:auto; margin-right:8px; border-radius:999px; border:1px solid var(--glass-edge); background:var(--accent-soft); font-size:13px; font-weight:600; transition:box-shadow .25s,transform .2s var(--ease); }
+.voice-mode-button:hover { transform:translateY(-1px); box-shadow:0 0 22px -4px var(--accent); }
+.hero-neural { width:180px; margin:-30px auto -6px; }
+@media (max-height:700px) { .hero-neural { width:130px; } }
