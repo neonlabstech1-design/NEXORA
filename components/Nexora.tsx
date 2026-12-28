@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronsLeft, CircleHelp, Code2, FileText, Lightbulb, LogIn, LogOut, MessageSquare, MoreHorizontal, PanelLeft, Paperclip, PenLine, Pin, Plus, RotateCcw, Search, Settings2, Sparkles, Square, Trash2, X, Pencil, ListChecks, LoaderCircle, PanelsTopLeft, Command, ThumbsUp, ThumbsDown } from 'lucide-react';
-import { BrandMark, HeroMark } from './Brand';
+import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronsLeft, CircleHelp, Code2, FileText, Lightbulb, AudioLines, LogIn, LogOut, MessageSquare, MoreHorizontal, PanelLeft, Paperclip, PenLine, Pin, Plus, RotateCcw, Search, Settings2, Sparkles, Square, Trash2, X, Pencil, ListChecks, LoaderCircle, PanelsTopLeft, Command, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { BrandMark } from './Brand';
 import { Markdown, CopyButton } from './Markdown';
 import { Modal } from './Modal';
 import { Settings } from './Settings';
@@ -14,6 +14,8 @@ import { defaults, type Attachment, type Conversation, type Message, type Prefer
 import { translate } from '../lib/i18n';
 import { useCloudSync } from './useCloudSync';
 import { Intro } from './Intro';
+import { JarvisMode } from './JarvisMode';
+import { NeuralCore } from './NeuralCore';
 
 const suggestions = [
   { title: 'Escrita criativa', desc: 'Crie uma história ou texto', prompt: 'Escreva um texto criativo sobre ', icon: PenLine, color: 'violet' },
@@ -85,6 +87,7 @@ export default function Nexora() {
   const [dialogValue, setDialogValue] = useState('');
   const [notice, setNotice] = useState('');
   const [intro, setIntro] = useState(true);
+  const [voiceMode, setVoiceMode] = useState(false);
   const [replayIntro, setReplayIntro] = useState(0);
   const [atBottom, setAtBottom] = useState(true);
   const controller = useRef<AbortController | null>(null);
@@ -166,7 +169,7 @@ export default function Nexora() {
     }
     setMobileMenu(false); setMenu(null);
   };
-  async function generate(id: string, messages: Message[], chosen: string, prior?: Message) {
+  async function generate(id: string, messages: Message[], chosen: string, prior?: Message, spoken = false) {
     setAutoAnswer(null);
     const answerId = prior?.id || uid();
     const previousVersions = prior && !prior.error && prior.content ? prior.versions || [prior.content] : prior?.versions || [];
@@ -185,11 +188,11 @@ export default function Nexora() {
         const frames = (m.attachments || []).flatMap(f => f.visuals || []).slice(0, visualBudget);
         visualsByMessage.set(m.id, frames); visualBudget -= frames.length;
       }
-      const payload = messages.filter(m => !m.error).map(m => ({
+      const payload = messages.filter(m => !m.error && (m.content || m.attachments?.length)).map(m => ({
         role: m.role, content: m.content + (m.attachments || []).map(f => '\n\n--- ' + f.name + ' ---\n' + f.content).join(''),
         visuals: visualsByMessage.get(m.id) || [],
       }));
-      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: payload, model: chosen, detail: prefs.detail, instructions: responseInstructions(prefs) }), signal: abort.signal });
+      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: payload, model: chosen, detail: prefs.detail, instructions: responseInstructions(prefs) + (spoken ? '\nModo de voz: você está conversando em voz alta. Responda em poucas frases, em linguagem falada, sem listas, tabelas, código ou emojis, a menos que peçam.' : '') }), signal: abort.signal });
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Falha na conexão com o provedor. Tente novamente.'); }
       const usedModel = response.headers.get('X-Nexora-Model');
       if (usedModel) update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, modelUsed: usedModel } : m) }));
@@ -212,7 +215,7 @@ export default function Nexora() {
         }
       }
       if (!receivedText) throw new Error('O modelo não retornou texto. Tente novamente ou escolha outro modelo.');
-      if (!abort.signal.aborted && prefsRef.current.autoSpeak && activeRef.current === id) setAutoAnswer(answerId);
+      if (!abort.signal.aborted && !spoken && prefsRef.current.autoSpeak && activeRef.current === id) setAutoAnswer(answerId);
     } catch (err) {
       if (!abort.signal.aborted) { setCoreState('error'); update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, error: true, content: err instanceof Error ? err.message : 'Falha na conexão.' } : m) })); }
     } finally {
@@ -235,6 +238,19 @@ export default function Nexora() {
     }
     setDraft(''); setFiles([]); setFileError(''); setAtBottom(true); setCoreState('received'); setSelection(null);
     void generate(id, [...previous, msg], model);
+  }
+  // Envio pelo modo de voz: interrompe a resposta anterior e segue na mesma conversa.
+  function ask(text: string) {
+    stop();
+    const msg: Message = { id: uid(), role: 'user', content: text };
+    const id = active || uid(); const now = Date.now();
+    const previous = current?.messages || [];
+    if (!active) {
+      setConversations(prev => [{ id, title: text.slice(0, 48), createdAt: now, updatedAt: now, messages: [msg], pinned: false, model, temporary, ...(workspace ? { workspaceId: workspace } : {}) }, ...prev]);
+      setActive(id);
+    }
+    setAtBottom(true); setSelection(null);
+    void generate(id, [...previous, msg], model, undefined, true);
   }
   async function addFiles(list: FileList | File[]) {
     setFileError(''); setProcessing(true);
@@ -333,6 +349,7 @@ export default function Nexora() {
           <input ref={fileRef} type="file" multiple hidden accept="image/*,video/*,.txt,.md,.csv,.json,.ts,.tsx,.js,.jsx,.py,.html,.css,.xml,.yaml,.yml,.sql" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }}/>
           {processing && <span className="processing"><LoaderCircle size={14} className="spin"/> Processando…</span>}
         </div>
+        <button className="voice-mode-button" title="Conversar por voz" onClick={() => setVoiceMode(true)}><AudioLines size={17}/> Voz</button>
         {generating ? <button className="send-button" title={t('Parar geração')} aria-label={t('Parar geração')} onClick={stop}><Square size={16} fill="currentColor"/></button>
           : <button className="send-button" title={t('Enviar mensagem')} aria-label={t('Enviar mensagem')} disabled={(!draft.trim() && !files.length) || processing} onClick={send}><ArrowUp size={20}/></button>}
       </div>
@@ -342,6 +359,7 @@ export default function Nexora() {
 
   const commandItems = [
     { label: 'Nova conversa', run: newChat },
+    { label: 'Modo de voz (Jarvis)', run: () => setVoiceMode(true) },
     { label: 'Ver boas-vindas', run: () => setReplayIntro(n => n + 1) },
     { label: 'Buscar conversas', run: () => { setCollapsed(false); if (matchMedia('(max-width: 760px)').matches) setMobileMenu(true); setTimeout(() => searchRef.current?.focus(), 30); } },
     { label: 'Configurações', run: () => openSettings() },
@@ -357,8 +375,11 @@ export default function Nexora() {
   return <div className={'app-shell' + (collapsed ? ' sidebar-collapsed' : '') + (canvas ? ' canvas-open' : '') + (focusMode ? ' focus-mode' : '') + (!prefs.animations || prefs.effects === false ? ' no-motion' : '') + (prefs.compact ? ' compact-messages' : '') + (prefs.contrast ? ' high-contrast' : '')} data-core={coreState}
     style={{ '--reading-font': (prefs.fontSize || 15) + 'px', ...(prefs.accent ? { '--accent-strong': prefs.accent, '--accent': prefs.accent } : {}) } as React.CSSProperties}>
     <Intro replay={replayIntro} theme={prefs.theme} onChange={p => setPrefs(old => ({ ...old, ...p }))} onActive={setIntro}/>
+    {voiceMode && <JarvisMode name={prefs.name || ''} language={prefs.language} rate={prefs.rate || 1} volume={prefs.volume ?? 1} generating={generating}
+      reply={current?.messages.at(-1)?.role === 'assistant' ? current.messages.at(-1) : undefined}
+      onAsk={ask} onStop={stop} onClose={() => setVoiceMode(false)}/>}
     {mobileMenu && <button className="mobile-scrim" aria-label="Fechar menu" onClick={() => setMobileMenu(false)}/>}
-    <aside inert={intro} className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label="Barra lateral">
+    <aside inert={intro || voiceMode} className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label="Barra lateral">
       <div className="side-brand"><div className="brand-icon"><BrandMark/></div><span className="side-label wordmark">Nexora<span> AI</span></span>
         <button className="icon-button side-collapse" title="Recolher barra lateral" aria-label="Recolher barra lateral" onClick={toggleSidebar}><ChevronsLeft size={17}/></button>
       </div>
@@ -394,7 +415,7 @@ export default function Nexora() {
         <div className="profile-avatar">{account.photo ? <img src={account.photo} alt="" referrerPolicy="no-referrer"/> : <BrandMark/>}</div><span className="profile-text side-label"><strong>{account.name || t('Espaço pessoal')}</strong><small>{account.email ? account.status : t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
       </button></div>
     </aside>
-    <main inert={intro} className="main-area" style={{ '--split': canvasWidth + '%' } as React.CSSProperties}>
+    <main inert={intro || voiceMode} className="main-area" style={{ '--split': canvasWidth + '%' } as React.CSSProperties}>
       <section className="chat-column">
       <header className="topbar"><div className="top-left"><button className="icon-button sidebar-toggle" title={t('Abrir ou fechar barra lateral')} aria-label={t('Abrir ou fechar barra lateral')} onClick={toggleSidebar}><PanelLeft size={19}/></button>
         <span className="header-divider"/><span className="header-name">Nexora AI</span></div>
@@ -418,7 +439,7 @@ export default function Nexora() {
         </div>
       </header>
       {!current ? <div className="welcome-scroll"><div className="welcome">
-        <HeroMark/><h1>{prefs.name ? (prefs.language === 'en' ? 'How can I help, ' : 'Como posso ajudar, ') + prefs.name + '?' : t('Como posso ajudar você hoje?')}</h1>
+        <div className="hero-neural"><NeuralCore mode="idle" nodes={90} still={!prefs.animations || prefs.effects === false}/></div><h1>{prefs.name ? (prefs.language === 'en' ? 'How can I help, ' : 'Como posso ajudar, ') + prefs.name + '?' : t('Como posso ajudar você hoje?')}</h1>
         <p className="welcome-sub">{t('Seu assistente para criar, aprender e explorar.')}</p>
         <div className="welcome-content">{composer}
           {!!workspaces.length && <div className="welcome-spaces">{workspaces.map(w => <button key={w.id} onClick={() => { setWorkspace(w.id); setArchivedView(false); if (matchMedia('(max-width: 760px)').matches) setMobileMenu(true); }}><i style={{ background:w.color }}/>{w.name}</button>)}</div>}
