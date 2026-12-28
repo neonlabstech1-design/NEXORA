@@ -386,7 +386,7 @@ export default function Nexora() {
           {account.email ? <LogOut size={17}/> : <LogIn size={17}/>}<span className="side-label">{account.email ? 'Sair da conta' : 'Entrar com Google'}</span>
         </button>
         <button className="profile" onClick={() => openSettings()} title={t('Configurações')}>
-        <div className="profile-avatar"><BrandMark/></div><span className="profile-text side-label"><strong>{account.name || t('Espaço pessoal')}</strong><small>{account.email ? account.status : t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
+        <div className="profile-avatar">{account.photo ? <img src={account.photo} alt="" referrerPolicy="no-referrer"/> : <BrandMark/>}</div><span className="profile-text side-label"><strong>{account.name || t('Espaço pessoal')}</strong><small>{account.email ? account.status : t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
       </button></div>
     </aside>
     <main className="main-area" style={{ '--split': canvasWidth + '%' } as React.CSSProperties}>
