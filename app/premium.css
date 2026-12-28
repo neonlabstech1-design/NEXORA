@@ -139,20 +139,24 @@ body { font-family:"Geist Variable","Segoe UI",Arial,sans-serif; letter-spacing:
 .swatch.light { background:linear-gradient(160deg,#fff,#dedaf2); }
 .swatch.system { background:linear-gradient(120deg,#f4f2ff 50%,#171622 50%); }
 
-/* Pílula girando */
-.pill-stage { height:150px; width:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; perspective:600px; }
-.pill { width:40px; height:104px; border-radius:999px; overflow:hidden; display:flex; flex-direction:column; position:relative; animation:pill-spin 1.8s cubic-bezier(.65,.05,.35,.95) infinite; filter:drop-shadow(0 0 18px rgba(139,92,246,.55)); }
-.pill b { flex:1; background:linear-gradient(90deg,#5b3fc4,#b79bff 38%,#8b5cf6 62%,#4a2fa8); }
-.pill b + b { background:linear-gradient(90deg,#b9bdd4,#fff 38%,#e4e6f5 62%,#a2a6c2); }
-.pill::after { content:""; position:absolute; left:8px; top:10px; bottom:10px; width:6px; border-radius:9px; background:rgba(255,255,255,.45); }
-.pill-shadow { width:60px; height:8px; border-radius:50%; background:radial-gradient(ellipse,rgba(0,0,0,.45),transparent 70%); }
+/* NEXO, o robô */
+.nexo { width:min(190px,48vw); height:auto; overflow:visible; }
+.nexo-float { animation:nexo-float 3s ease-in-out infinite; }
+.nexo-shadow { transform-box:fill-box; transform-origin:center; animation:nexo-shadow 3s ease-in-out infinite; }
+.nexo-eyes { transform-box:fill-box; transform-origin:center; animation:nexo-blink 2.6s infinite; }
+.nexo-wave { transform-origin:150px 140px; animation:nexo-wave 1.4s ease-in-out infinite; }
+.nexo-beacon { transform-box:fill-box; transform-origin:center; animation:nexo-beacon 1.6s ease-in-out infinite; }
+@keyframes nexo-float { 50% { transform:translateY(-10px); } }
+@keyframes nexo-shadow { 50% { transform:scale(.75); opacity:.6; } }
+@keyframes nexo-blink { 0%,88%,100% { transform:scaleY(1); } 93% { transform:scaleY(.1); } }
+@keyframes nexo-wave { 50% { transform:rotate(-22deg); } }
+@keyframes nexo-beacon { 50% { transform:scale(1.45); opacity:.45; } }
 .intro-quote { min-height:130px; display:flex; align-items:center; }
 .intro-quote figure { margin:0; animation:rise .8s var(--ease) both; }
 .intro-quote blockquote { margin:0; font-size:clamp(19px,4.6vw,25px); line-height:1.45; letter-spacing:-.02em; font-weight:500; text-wrap:balance; }
 .intro-quote figcaption { margin-top:14px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
 
-@keyframes pill-spin { from { transform:rotate(25deg); } to { transform:rotate(385deg); } }
 @keyframes drift { to { transform:translate(8vmax,6vmax) scale(1.15); } }
 @keyframes greet { 0% { opacity:0; transform:translateY(18px); filter:blur(8px); } 18%,82% { opacity:1; transform:none; filter:none; } 100% { opacity:0; transform:translateY(-14px); filter:blur(6px); } }
 .no-motion .intro *,.no-motion .intro { animation:none !important; transition:none !important; }
-@media (prefers-reduced-motion:reduce) { .aurora i,.pill,.greeting,.intro-panel { animation:none !important; } }
+@media (prefers-reduced-motion:reduce) { .aurora i,.nexo *,.greeting,.intro-panel { animation:none !important; } }

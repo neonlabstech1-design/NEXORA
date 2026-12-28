@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { BrandMark } from './Brand';
+import { Nexo } from './Nexo';
 import { quotes } from '../lib/quotes';
 import type { Preferences } from '../lib/types';
 
@@ -61,7 +62,7 @@ export function Intro({ replay, theme, onChange, onActive }: {
   return <div className={'intro' + (leaving ? ' leaving' : '')} role="dialog" aria-modal="true" aria-label={stage === 'splash' ? 'Carregando Nexora' : 'Boas-vindas à Nexora'}>
     <div className="aurora" aria-hidden="true"><i/><i/><i/></div>
     {stage === 'splash' ? <div className="intro-panel" onClick={endSplash}>
-      <div className="pill-stage" aria-hidden="true"><div className="pill"><b/><b/></div><div className="pill-shadow"/></div>
+      <Nexo/>
       <div className="intro-quote">{quote && <figure><blockquote>“{quote.text}”</blockquote><figcaption>{quote.author} · {quote.source} · tradução</figcaption></figure>}</div>
       <button className="intro-skip" onClick={endSplash}>Pular</button>
     </div> : stage === 'hello' ? <div className="intro-panel" key="hello">
