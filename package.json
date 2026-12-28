@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:integration": "node tests/test-provider.mjs",
+    "test:sync": "node --experimental-strip-types tests/test-sync.mjs",
     "admin": "node scripts/admin.mjs"
   },
   "dependencies": {

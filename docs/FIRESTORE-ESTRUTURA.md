@@ -30,4 +30,11 @@ Na Vercel, o proprietário deve preencher as variáveis públicas do app Web em 
 
 O SDK de Analytics é opcional e não é necessário para o Firestore.
 
-O adaptador recebe uma instância do Firestore e o identificador do usuário. A interface ainda usa armazenamento local. A sincronização automática depende da integração da identidade de cada conta e da ligação do adaptador ao chat. Não há teste com o projeto remoto nesta etapa.
+## Login e sincronização
+
+Com as variáveis acima preenchidas, o botão **Entrar com Google** funciona e conversas e espaços são sincronizados com a conta. As preferências continuam no navegador.
+
+No console do Firebase (projeto `nexora-ai-2ba7f`):
+
+1. Firestore Database → Regras: cole o conteúdo de `firestore.rules` e publique.
+2. Authentication → Settings → Authorized domains: adicione `nexora-neonlabstech1.vercel.app`.

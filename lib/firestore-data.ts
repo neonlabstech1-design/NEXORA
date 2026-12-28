@@ -20,15 +20,20 @@ export async function saveConversation(db: Firestore, userId: string, conversati
       visuals.forEach((image, index) => writes.push({ path: path + '/frames/' + index, data: { index, image } }));
     }
   }
-  for (let i = 0; i < writes.length; i += 400) {
-    const batch = writeBatch(db);
-    for (const item of writes.slice(i, i + 400)) batch.set(doc(db, item.path), item.data);
-    await batch.commit();
+  let batch = writeBatch(db), count = 0, size = 0;
+  for (const item of writes) {
+    const bytes = new TextEncoder().encode(JSON.stringify(item.data)).length;
+    if (count && (count >= 400 || size + bytes > 5_000_000)) {
+      await batch.commit();
+      batch = writeBatch(db); count = 0; size = 0;
+    }
+    batch.set(doc(db, item.path), item.data); count++; size += bytes;
   }
+  if (count) await batch.commit();
   const { messages, ...metadata } = conversation;
-  const batch = writeBatch(db);
-  batch.set(doc(db, paths.conversation(conversation.id)), clean({ ...metadata, messageIds: messages.map(m => m.id) } satisfies StoredConversation));
-  await batch.commit();
+  const index = writeBatch(db);
+  index.set(doc(db, paths.conversation(conversation.id)), clean({ ...metadata, messageIds: messages.map(m => m.id) } satisfies StoredConversation));
+  await index.commit();
 }
 
 export async function loadConversations(db: Firestore, userId: string): Promise<Conversation[]> {
@@ -71,4 +76,34 @@ export async function saveWorkspace(db: Firestore, userId: string, workspace: Wo
   const batch = writeBatch(db);
   batch.set(doc(db, neonPaths(userId).workspace(workspace.id)), clean(workspace));
   await batch.commit();
+}
+
+export async function loadWorkspaces(db: Firestore, userId: string): Promise<Workspace[]> {
+  const result = await getDocs(collection(db, neonPaths(userId).user + '/workspaces'));
+  return result.docs.map(d => ({ ...(d.data() as Workspace), id: d.id }));
+}
+export async function deleteWorkspaceDocument(db: Firestore, userId: string, id: string) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, neonPaths(userId).workspace(id)));
+  await batch.commit();
+}
+export async function deleteConversation(db: Firestore, userId: string, id: string) {
+  const paths = neonPaths(userId);
+  const refs = [];
+  const messages = await getDocs(collection(db, paths.conversation(id) + '/messages'));
+  for (const message of messages.docs) {
+    const attachments = await getDocs(collection(db, message.ref.path + '/attachments'));
+    for (const attachment of attachments.docs) {
+      const frames = await getDocs(collection(db, attachment.ref.path + '/frames'));
+      refs.push(...frames.docs.map(f => f.ref), attachment.ref);
+    }
+    refs.push(message.ref);
+  }
+  // A conversa sai por último: se algo falhar antes, a exclusão pode ser repetida.
+  refs.push(doc(db, paths.conversation(id)));
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const ref of refs.slice(i, i + 400)) batch.delete(ref);
+    await batch.commit();
+  }
 }
