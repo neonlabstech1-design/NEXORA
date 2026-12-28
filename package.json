@@ -12,6 +12,7 @@
     "admin": "node scripts/admin.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
     "firebase": "^13.5.1",
     "highlight.js": "^11.11.1",
     "lucide-react": "^0.468.0",

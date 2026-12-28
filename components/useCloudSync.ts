@@ -164,5 +164,5 @@ export function useCloudSync({ ready, generating, conversations, workspaces, set
     if (cloud?.auth) await cloud.sdk.signOut(cloud.auth).catch(() => onNotice('Não foi possível sair. Tente novamente.'));
   }
 
-  return { suffix: owner ? '.' + owner : '', email: owner ? user?.email || '' : '', name: owner ? user?.displayName || '' : '', status, busy, signIn, signOut };
+  return { suffix: owner ? '.' + owner : '', email: owner ? user?.email || '' : '', name: owner ? user?.displayName || '' : '', photo: owner ? user?.photoURL || '' : '', status, busy, signIn, signOut };
 }

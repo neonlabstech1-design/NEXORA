@@ -13,6 +13,7 @@ import { Microphone, ReadAloud } from './Voice';
 import { defaults, type Attachment, type Conversation, type Message, type Preferences, type Workspace } from '../lib/types';
 import { translate } from '../lib/i18n';
 import { useCloudSync } from './useCloudSync';
+import { Intro } from './Intro';
 
 const suggestions = [
   { title: 'Escrita criativa', desc: 'Crie uma história ou texto', prompt: 'Escreva um texto criativo sobre ', icon: PenLine, color: 'violet' },
@@ -83,6 +84,8 @@ export default function Nexora() {
   const [dialog, setDialog] = useState<{ kind: 'rename' | 'delete' | 'clear' | 'edit'; id?: string; messageId?: string } | null>(null);
   const [dialogValue, setDialogValue] = useState('');
   const [notice, setNotice] = useState('');
+  const [intro, setIntro] = useState(true);
+  const [replayIntro, setReplayIntro] = useState(0);
   const [atBottom, setAtBottom] = useState(true);
   const controller = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -339,6 +342,7 @@ export default function Nexora() {
 
   const commandItems = [
     { label: 'Nova conversa', run: newChat },
+    { label: 'Ver boas-vindas', run: () => setReplayIntro(n => n + 1) },
     { label: 'Buscar conversas', run: () => { setCollapsed(false); if (matchMedia('(max-width: 760px)').matches) setMobileMenu(true); setTimeout(() => searchRef.current?.focus(), 30); } },
     { label: 'Configurações', run: () => openSettings() },
     { label: 'Abrir Canvas', run: () => openCanvas() },
@@ -352,8 +356,9 @@ export default function Nexora() {
   ].filter(c => c.label.toLocaleLowerCase().includes(commandQuery.toLocaleLowerCase()));
   return <div className={'app-shell' + (collapsed ? ' sidebar-collapsed' : '') + (canvas ? ' canvas-open' : '') + (focusMode ? ' focus-mode' : '') + (!prefs.animations || prefs.effects === false ? ' no-motion' : '') + (prefs.compact ? ' compact-messages' : '') + (prefs.contrast ? ' high-contrast' : '')} data-core={coreState}
     style={{ '--reading-font': (prefs.fontSize || 15) + 'px', ...(prefs.accent ? { '--accent-strong': prefs.accent, '--accent': prefs.accent } : {}) } as React.CSSProperties}>
+    <Intro replay={replayIntro} theme={prefs.theme} onChange={p => setPrefs(old => ({ ...old, ...p }))} onActive={setIntro}/>
     {mobileMenu && <button className="mobile-scrim" aria-label="Fechar menu" onClick={() => setMobileMenu(false)}/>}
-    <aside className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label="Barra lateral">
+    <aside inert={intro} className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label="Barra lateral">
       <div className="side-brand"><div className="brand-icon"><BrandMark/></div><span className="side-label wordmark">Nexora<span> AI</span></span>
         <button className="icon-button side-collapse" title="Recolher barra lateral" aria-label="Recolher barra lateral" onClick={toggleSidebar}><ChevronsLeft size={17}/></button>
       </div>
@@ -386,10 +391,10 @@ export default function Nexora() {
           {account.email ? <LogOut size={17}/> : <LogIn size={17}/>}<span className="side-label">{account.email ? 'Sair da conta' : 'Entrar com Google'}</span>
         </button>
         <button className="profile" onClick={() => openSettings()} title={t('Configurações')}>
-        <div className="profile-avatar"><BrandMark/></div><span className="profile-text side-label"><strong>{account.name || t('Espaço pessoal')}</strong><small>{account.email ? account.status : t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
+        <div className="profile-avatar">{account.photo ? <img src={account.photo} alt="" referrerPolicy="no-referrer"/> : <BrandMark/>}</div><span className="profile-text side-label"><strong>{account.name || t('Espaço pessoal')}</strong><small>{account.email ? account.status : t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
       </button></div>
     </aside>
-    <main className="main-area" style={{ '--split': canvasWidth + '%' } as React.CSSProperties}>
+    <main inert={intro} className="main-area" style={{ '--split': canvasWidth + '%' } as React.CSSProperties}>
       <section className="chat-column">
       <header className="topbar"><div className="top-left"><button className="icon-button sidebar-toggle" title={t('Abrir ou fechar barra lateral')} aria-label={t('Abrir ou fechar barra lateral')} onClick={toggleSidebar}><PanelLeft size={19}/></button>
         <span className="header-divider"/><span className="header-name">Nexora AI</span></div>
