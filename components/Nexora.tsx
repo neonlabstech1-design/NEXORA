@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronsLeft, CircleHelp, Code2, FileText, Lightbulb, LogIn, MessageSquare, MoreHorizontal, PanelLeft, Paperclip, PenLine, Pin, Plus, RotateCcw, Search, Settings2, Sparkles, Square, Trash2, X, Pencil, ListChecks, LoaderCircle, PanelsTopLeft, Command, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronsLeft, CircleHelp, Code2, FileText, Lightbulb, LogIn, LogOut, MessageSquare, MoreHorizontal, PanelLeft, Paperclip, PenLine, Pin, Plus, RotateCcw, Search, Settings2, Sparkles, Square, Trash2, X, Pencil, ListChecks, LoaderCircle, PanelsTopLeft, Command, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { BrandMark, HeroMark } from './Brand';
 import { Markdown, CopyButton } from './Markdown';
 import { Modal } from './Modal';
@@ -12,6 +12,7 @@ import { visualFrames } from '../lib/visual-attachments';
 import { Microphone, ReadAloud } from './Voice';
 import { defaults, type Attachment, type Conversation, type Message, type Preferences, type Workspace } from '../lib/types';
 import { translate } from '../lib/i18n';
+import { useCloudSync } from './useCloudSync';
 
 const suggestions = [
   { title: 'Escrita criativa', desc: 'Crie uma história ou texto', prompt: 'Escreva um texto criativo sobre ', icon: PenLine, color: 'violet' },
@@ -91,6 +92,8 @@ export default function Nexora() {
   const t = useCallback((s: string) => translate(prefs.language, s), [prefs.language]);
   const openSettings = (tab = 'Aparência') => { setSettingsTab(tab); setSettings(true); setMobileMenu(false); };
   const current = conversations.find(c => c.id === active);
+  const account = useCloudSync({ ready, generating, conversations, workspaces, setConversations, setWorkspaces, onNotice: setNotice,
+    onSwitch: () => { stop(); setActive(null); setDraft(''); setFiles([]); setCanvas(null); setSelection(null); setWorkspace(null); setTemporary(false); setCoreState('idle'); } });
   const refreshConfig = useCallback(async () => {
     const response = await fetch('/api/config', { cache: 'no-store' });
     if (!response.ok) throw new Error('Serviço temporariamente indisponível.');
@@ -114,9 +117,9 @@ export default function Nexora() {
   }, [refreshConfig]);
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(conversations.filter(c => !c.temporary))); localStorage.setItem(prefKey, JSON.stringify(prefs)); localStorage.setItem('nexora.workspaces.v1', JSON.stringify(workspaces)); }
+    try { localStorage.setItem(storageKey + account.suffix, JSON.stringify(conversations.filter(c => !c.temporary))); localStorage.setItem(prefKey, JSON.stringify(prefs)); localStorage.setItem('nexora.workspaces.v1' + account.suffix, JSON.stringify(workspaces)); }
     catch { setNotice('Não foi possível salvar o histórico neste navegador. Exporte suas conversas.'); }
-  }, [conversations, prefs, workspaces, ready]);
+  }, [conversations, prefs, workspaces, ready, account.suffix]);
   useEffect(() => {
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const apply = () => { document.documentElement.dataset.theme = prefs.theme === 'system' ? (mq.matches ? 'dark' : 'light') : prefs.theme; };
@@ -379,11 +382,11 @@ export default function Nexora() {
             </div>)}</div>)}
       </div>
       <div className="side-bottom">
-        <button className="google-login-preview" title="Login com Google ainda não disponível" onClick={() => setNotice('O login com Google ainda não está conectado.')}>
-          <LogIn size={17}/><span className="side-label">Entrar com Google</span>
+        <button className="google-login" disabled={account.busy} title={account.email ? 'Sair da conta ' + account.email : 'Entrar com Google'} onClick={() => { void (account.email ? account.signOut() : account.signIn()); }}>
+          {account.email ? <LogOut size={17}/> : <LogIn size={17}/>}<span className="side-label">{account.email ? 'Sair da conta' : 'Entrar com Google'}</span>
         </button>
         <button className="profile" onClick={() => openSettings()} title={t('Configurações')}>
-        <div className="profile-avatar"><BrandMark/></div><span className="profile-text side-label"><strong>{t('Espaço pessoal')}</strong><small>{t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
+        <div className="profile-avatar"><BrandMark/></div><span className="profile-text side-label"><strong>{account.name || t('Espaço pessoal')}</strong><small>{account.email ? account.status : t('Armazenamento local')}</small></span><Settings2 className="side-label" size={18}/>
       </button></div>
     </aside>
     <main className="main-area" style={{ '--split': canvasWidth + '%' } as React.CSSProperties}>
@@ -481,7 +484,7 @@ export default function Nexora() {
     {settings && <Settings prefs={prefs} onChange={setPrefs} onClose={() => setSettings(false)} onExport={exportHistory} onImport={() => importRef.current?.click()} onClear={() => { setSettings(false); setDialog({ kind: 'clear' }); }} configured={configured && !unavailable} models={models} model={model} onModel={setModel} initialTab={settingsTab}/>}
     {dialog && <Modal title={dialog.kind === 'rename' ? t('Renomear') : dialog.kind === 'edit' ? t('Editar') : dialog.kind === 'clear' ? 'Excluir histórico' : t('Excluir conversa')} onClose={() => setDialog(null)}>
       <div className="dialog-body">{dialog.kind === 'rename' || dialog.kind === 'edit' ? <textarea value={dialogValue} onChange={e => setDialogValue(e.target.value)} rows={dialog.kind === 'edit' ? 5 : 2} aria-label={dialog.kind === 'edit' ? 'Mensagem' : 'Título'}/>
-        : <p>{t(dialog.kind === 'clear' ? 'Excluir todas as conversas deste navegador? Esta ação não pode ser desfeita.' : 'Excluir esta conversa? Esta ação não pode ser desfeita.')}</p>}
+        : <p>{t(dialog.kind === 'clear' ? (account.email ? 'Excluir todas as conversas deste navegador e da sua conta? Esta ação não pode ser desfeita.' : 'Excluir todas as conversas deste navegador? Esta ação não pode ser desfeita.') : 'Excluir esta conversa? Esta ação não pode ser desfeita.')}</p>}
         <div className="dialog-actions"><button className="secondary-button" onClick={() => setDialog(null)}>{t('Cancelar')}</button>
           <button className={dialog.kind === 'delete' || dialog.kind === 'clear' ? 'danger-button' : 'primary-button'} onClick={confirmDialog}>{dialog.kind === 'delete' || dialog.kind === 'clear' ? t('Excluir') : t('Salvar')}</button></div>
       </div>

@@ -111,7 +111,7 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
         </>}
         {tab === 'Atalhos' && <><p>Ctrl ou Cmd + K — central de comandos</p><p>Ctrl ou Cmd + Shift + O — nova conversa</p><p>Esc — fechar menus</p><p>Shift + Enter — nova linha</p></>}
         {tab === 'Dados' && <>
-          <p>Preferências e conversas são armazenadas neste navegador.</p>
+          <p>Preferências ficam neste navegador. Conversas e espaços também são salvos na sua conta quando você entra com Google.</p>
           <button className="setting-action" onClick={() => onExport()}>Exportar conversas</button><button className="setting-action" onClick={onImport}>Importar conversas</button>
           <button className="setting-action danger" onClick={onClear}>Excluir histórico</button>
           <button className="setting-action" onClick={() => { if(confirm) { onChange(defaults); setConfirm(false); } else setConfirm(true); }}>{confirm ? 'Confirmar restauração' : 'Restaurar preferências padrão'}</button>
