@@ -92,6 +92,7 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
           <button className="setting-action danger" onClick={onClear}>Excluir histórico</button>
         </>}
         {tab === 'Voz' && <>
+          {check('Usar ElevenLabs no modo de voz (gasta créditos)', prefs.jarvisVoice !== 'browser', v => update({ jarvisVoice: v ? 'elevenlabs' : 'browser' }))}
           {check('Falar respostas automaticamente', !!prefs.autoSpeak, v => update({ autoSpeak: v }))}
           <small>A leitura automática usa créditos do ElevenLabs a cada resposta. O navegador pode pedir um clique para iniciar o áudio.</small>
           {voiceConfig?.configured && !voiceConfig.unavailable && <div className="setting-row"><ReadAloud text="Olá! Esta é a voz da Nexora AI." prefs={prefs} onNotice={setVoiceNotice} label="Ouvir exemplo"/></div>}

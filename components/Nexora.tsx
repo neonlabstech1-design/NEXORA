@@ -16,6 +16,7 @@ import { useCloudSync } from './useCloudSync';
 import { Intro } from './Intro';
 import { JarvisMode } from './JarvisMode';
 import { NeuralCore } from './NeuralCore';
+import { unlockAudio } from '../lib/speaker';
 
 const suggestions = [
   { title: 'Escrita criativa', desc: 'Crie uma história ou texto', prompt: 'Escreva um texto criativo sobre ', icon: PenLine, color: 'violet' },
@@ -349,7 +350,7 @@ export default function Nexora() {
           <input ref={fileRef} type="file" multiple hidden accept="image/*,video/*,.txt,.md,.csv,.json,.ts,.tsx,.js,.jsx,.py,.html,.css,.xml,.yaml,.yml,.sql" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }}/>
           {processing && <span className="processing"><LoaderCircle size={14} className="spin"/> Processando…</span>}
         </div>
-        <button className="voice-mode-button" title="Conversar por voz" onClick={() => setVoiceMode(true)}><AudioLines size={17}/> Voz</button>
+        <button className="voice-mode-button" title="Conversar por voz" onClick={() => { unlockAudio(); setVoiceMode(true); }}><AudioLines size={17}/> Voz</button>
         {generating ? <button className="send-button" title={t('Parar geração')} aria-label={t('Parar geração')} onClick={stop}><Square size={16} fill="currentColor"/></button>
           : <button className="send-button" title={t('Enviar mensagem')} aria-label={t('Enviar mensagem')} disabled={(!draft.trim() && !files.length) || processing} onClick={send}><ArrowUp size={20}/></button>}
       </div>
@@ -359,7 +360,7 @@ export default function Nexora() {
 
   const commandItems = [
     { label: 'Nova conversa', run: newChat },
-    { label: 'Modo de voz (Jarvis)', run: () => setVoiceMode(true) },
+    { label: 'Modo de voz (Jarvis)', run: () => { unlockAudio(); setVoiceMode(true); } },
     { label: 'Ver boas-vindas', run: () => setReplayIntro(n => n + 1) },
     { label: 'Buscar conversas', run: () => { setCollapsed(false); if (matchMedia('(max-width: 760px)').matches) setMobileMenu(true); setTimeout(() => searchRef.current?.focus(), 30); } },
     { label: 'Configurações', run: () => openSettings() },
@@ -375,7 +376,7 @@ export default function Nexora() {
   return <div className={'app-shell' + (collapsed ? ' sidebar-collapsed' : '') + (canvas ? ' canvas-open' : '') + (focusMode ? ' focus-mode' : '') + (!prefs.animations || prefs.effects === false ? ' no-motion' : '') + (prefs.compact ? ' compact-messages' : '') + (prefs.contrast ? ' high-contrast' : '')} data-core={coreState}
     style={{ '--reading-font': (prefs.fontSize || 15) + 'px', ...(prefs.accent ? { '--accent-strong': prefs.accent, '--accent': prefs.accent } : {}) } as React.CSSProperties}>
     <Intro replay={replayIntro} theme={prefs.theme} onChange={p => setPrefs(old => ({ ...old, ...p }))} onActive={setIntro}/>
-    {voiceMode && <JarvisMode name={prefs.name || ''} language={prefs.language} rate={prefs.rate || 1} volume={prefs.volume ?? 1} generating={generating}
+    {voiceMode && <JarvisMode name={prefs.name || ''} language={prefs.language} rate={prefs.rate || 1} volume={prefs.volume ?? 1} natural={prefs.jarvisVoice !== 'browser'} voice={prefs.voice} generating={generating}
       reply={current?.messages.at(-1)?.role === 'assistant' ? current.messages.at(-1) : undefined}
       onAsk={ask} onStop={stop} onClose={() => setVoiceMode(false)}/>}
     {mobileMenu && <button className="mobile-scrim" aria-label="Fechar menu" onClick={() => setMobileMenu(false)}/>}

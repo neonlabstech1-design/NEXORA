@@ -2,27 +2,52 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Pause, Play } from 'lucide-react';
 import type { Preferences } from '../lib/types';
+import { askMicrophone, canRecord, isAndroid, microphoneError, recordUtterances, transcribe } from '../lib/listen';
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null; onend: (() => void) | null;
+  onerror: ((event?: { error: string }) => void) | null; onend: (() => void) | null;
   start(): void; stop(): void;
 };
 type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 export function Microphone({ language, onText, onNotice }: { language: string; onText: (s: string) => void; onNotice: (s: string) => void }) {
   const [listening, setListening] = useState(false);
-  const ref = useRef<Recognition | null>(null);
-  useEffect(() => () => { ref.current?.stop(); }, []);
-  function toggle() {
-    if (listening) { ref.current?.stop(); setListening(false); return; }
+  const stopRef = useRef<() => void>(() => {});
+  const session = useRef(0);
+  useEffect(() => () => { session.current++; stopRef.current(); }, []);
+  function finish() { session.current++; stopRef.current(); stopRef.current = () => {}; setListening(false); }
+  async function toggle() {
+    if (listening) { finish(); return; }
     const w = window as SpeechWindow; const Constructor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Constructor) { onNotice('A transcrição por voz não está disponível neste navegador.'); return; }
-    const recognition = new Constructor(); ref.current = recognition;
-    recognition.lang = language === 'en' ? 'en-US' : 'pt-BR'; recognition.continuous = false; recognition.interimResults = false;
-    recognition.onresult = e => { let text = ''; for (let i=0;i<e.results.length;i++) text += e.results[i][0].transcript; onText(text); };
-    recognition.onerror = () => { setListening(false); onNotice('Não foi possível usar o microfone. Confira a permissão do navegador.'); };
-    recognition.onend = () => setListening(false);
-    try { recognition.start(); setListening(true); } catch { onNotice('Não foi possível iniciar a transcrição.'); }
+    const mine = ++session.current;
+    setListening(true);
+    try {
+      // Android (e navegadores sem reconhecimento): grava a fala e transcreve.
+      if ((isAndroid() || !Constructor) && await canRecord()) {
+        const stop = await recordUtterances({
+          speakingNow: () => false, onLevel: () => {}, onStart: () => {}, onDiscard: () => {},
+          onUtterance: async audio => {
+            finish();
+            const done = session.current;
+            try { const text = await transcribe(audio, language); if (done === session.current && text) onText(text); }
+            catch (e) { onNotice((e as Error).message); }
+          },
+        });
+        if (mine !== session.current) { stop(); return; }
+        stopRef.current = stop;
+        onNotice('Pode falar. Paro de gravar quando você fizer uma pausa.');
+        return;
+      }
+      if (!Constructor) { finish(); onNotice('A transcrição por voz não está disponível neste navegador.'); return; }
+      await askMicrophone();
+      if (mine !== session.current) return;
+      const recognition = new Constructor();
+      recognition.lang = language === 'en' ? 'en-US' : 'pt-BR'; recognition.continuous = false; recognition.interimResults = false;
+      recognition.onresult = e => { let text = ''; for (let i=0;i<e.results.length;i++) text += e.results[i][0].transcript; onText(text); };
+      recognition.onerror = e => { finish(); if (e?.error !== 'aborted' && e?.error !== 'no-speech') onNotice(microphoneError(e?.error)); };
+      recognition.onend = () => setListening(false);
+      recognition.start(); stopRef.current = () => recognition.stop();
+    } catch (e) { finish(); onNotice(microphoneError(e)); }
   }
   return <button className="attach-button" title={listening ? 'Parar microfone' : 'Transcrever voz'} aria-label={listening ? 'Parar microfone' : 'Transcrever voz'} onClick={toggle}>{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button>;
 }
