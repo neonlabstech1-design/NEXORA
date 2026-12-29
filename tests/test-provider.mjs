@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDashboard, saveSettings } from '../lib/platform-store.mjs';
 import './test-chat-provider.mjs';
+import { token, upstream, PROJECT } from './helpers.mjs';
+const keys = await upstream();
 const dir = mkdtempSync(join(tmpdir(), 'nexora-test-'));
 process.env.NEXORA_DATA_DIR = dir;
 process.env.UPSTASH_REDIS_REST_URL = '';
@@ -52,19 +54,21 @@ const mock = http.createServer(async (req, res) => {
 });
 await new Promise(resolve => mock.listen(3102, '127.0.0.1', resolve));
 const app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3101'], {
-  env: { ...process.env, VERCEL: '', OPENAI_STREAM_USAGE: 'true', OPENAI_API_KEY: 'local-test', OPENAI_MODEL: 'local-test-model', OPENAI_MODELS: 'local-test-model', OPENAI_BASE_URL: 'http://127.0.0.1:3102/v1', ELEVENLABS_API_KEY: 'test-key', ELEVENLABS_VOICE_ID: 'testvoice123', ELEVENLABS_VOICE_IDS: '', ELEVENLABS_BASE_URL: 'http://127.0.0.1:3102' },
+  env: { ...process.env, VERCEL: '', NEXORA_ALLOW_LOCAL_STORE: '1', FIREBASE_PROJECT_ID: PROJECT, NEXORA_TEST_JWKS_URL: keys.url + '/jwks', OPENROUTER_API_KEY: '', OPENAI_STREAM_USAGE: 'true', OPENAI_API_KEY: 'local-test', OPENAI_MODEL: 'local-test-model', OPENAI_MODELS: 'local-test-model', OPENAI_BASE_URL: 'http://127.0.0.1:3102/v1', ELEVENLABS_API_KEY: 'test-key', ELEVENLABS_VOICE_ID: 'testvoice123', ELEVENLABS_VOICE_IDS: '', ELEVENLABS_BASE_URL: 'http://127.0.0.1:3102' },
   stdio: 'inherit',
 });
 try {
-  let config, cookie;
+  let config;
+  const auth = async uid => ({ Authorization: 'Bearer ' + await token(uid) });
+  const cookie = await auth('usuario-1');
   for (let i = 0; i < 60; i++) {
-    try { const r = await fetch('http://127.0.0.1:3101/api/config'); cookie = r.headers.get('set-cookie')?.split(';')[0]; config = await r.json(); break; }
+    try { const r = await fetch('http://127.0.0.1:3101/api/config'); config = await r.json(); break; }
     catch { await new Promise(resolve => setTimeout(resolve, 500)); }
   }
   assert.deepEqual(config.models, ['local-test-model']);
   assert.equal(config.configured, true);
   const response = await fetch('http://127.0.0.1:3101/api/chat', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...cookie },
     body: JSON.stringify({ model: 'local-test-model', messages: [{ role: 'user', content: 'Olá' }] }),
   });
   assert.equal(response.status, 200);
@@ -78,26 +82,26 @@ try {
   assert.equal(dashboard.totals.messages, 2);
   assert.equal(dashboard.totals.cost, 0.00004);
   const limited = await fetch('http://127.0.0.1:3101/api/chat', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...cookie },
     body: JSON.stringify({ model: 'local-test-model', messages: [{ role: 'user', content: 'Teste' }] }),
   });
   assert.equal(limited.status, 429);
-  const visualConfig = await fetch('http://127.0.0.1:3101/api/config');
-  const visualCookie = visualConfig.headers.get('set-cookie')?.split(';')[0];
+  const visualCookie = await auth('usuario-2');
   const visual = await fetch('http://127.0.0.1:3101/api/chat', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: visualCookie },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...visualCookie },
     body: JSON.stringify({ model: 'nexora/auto', messages: [{ role: 'user', content: 'Descreva a imagem', visuals: ['data:image/jpeg;base64,YWJj'] }] }),
   });
   assert.equal(visual.status, 200);
   assert.equal(visual.headers.get('X-Nexora-Model'), 'local-test-model');
   await visual.text();
-  const voices = await (await fetch('http://127.0.0.1:3101/api/voice')).json();
+  const voices = await (await fetch('http://127.0.0.1:3101/api/voice', { headers: cookie })).json();
   assert.equal(voices.voices[0].name, 'Voz de teste');
-  const voice = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ text: 'Olá', voice: 'testvoice123' }) });
+  const voice = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', ...cookie }, body: JSON.stringify({ text: 'Olá', voice: 'testvoice123' }) });
   assert.equal(voice.status, 200);
   assert.equal(voice.headers.get('content-type'), 'audio/mpeg');
-  const voiceLimited = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ text: 'Teste' }) });
+  const voiceLimited = await fetch('http://127.0.0.1:3101/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', ...cookie }, body: JSON.stringify({ text: 'Teste' }) });
   assert.equal(voiceLimited.status, 429);
+  keys.close();
   console.log('Configuração e streaming locais verificados.');
 } finally {
   app.kill();

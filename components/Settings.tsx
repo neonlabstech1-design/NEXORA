@@ -1,4 +1,5 @@
 'use client';
+import { authFetch } from '../lib/api';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, AudioLines, BookOpen, Database, FileText, Keyboard, Monitor, Palette, Search, SlidersHorizontal, Sparkles, UserRound, Eye } from 'lucide-react';
 import { Modal } from './Modal';
@@ -34,7 +35,7 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
   useEffect(() => {
     if (tab !== 'Voz') return;
     const controller = new AbortController();
-    fetch('/api/voice', { signal: controller.signal, cache: 'no-store' })
+    authFetch('/api/voice', { signal: controller.signal, cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(setVoiceConfig)
       .catch(() => { if (!controller.signal.aborted) setVoiceNotice('Não foi possível consultar a voz ElevenLabs.'); });
@@ -112,6 +113,8 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
         </>}
         {tab === 'Atalhos' && <><p>Ctrl ou Cmd + K — central de comandos</p><p>Ctrl ou Cmd + Shift + O — nova conversa</p><p>Esc — fechar menus</p><p>Shift + Enter — nova linha</p></>}
         {tab === 'Dados' && <>
+          <a className="setting-action" href="/privacy-center">Central de privacidade</a>
+          <p><a href="/privacy">Privacidade</a> · <a href="/terms">Termos</a> · <a href="/security">Segurança</a> · <a href="/cookies">Cookies</a></p>
           <p>Preferências ficam neste navegador. Conversas e espaços também são salvos na sua conta quando você entra com Google.</p>
           <button className="setting-action" onClick={() => onExport()}>Exportar conversas</button><button className="setting-action" onClick={onImport}>Importar conversas</button>
           <button className="setting-action danger" onClick={onClear}>Excluir histórico</button>

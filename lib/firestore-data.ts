@@ -107,3 +107,14 @@ export async function deleteConversation(db: Firestore, userId: string, id: stri
     await batch.commit();
   }
 }
+
+export type Tombstone = { id: string; kind: 'chat' | 'space'; deletedAt: number };
+export async function saveTombstone(db: Firestore, userId: string, t: Tombstone) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, neonPaths(userId).tombstone(t.id)), t);
+  await batch.commit();
+}
+export async function loadTombstones(db: Firestore, userId: string): Promise<Tombstone[]> {
+  const result = await getDocs(collection(db, neonPaths(userId).user + '/tombstones'));
+  return result.docs.map(d => d.data() as Tombstone);
+}

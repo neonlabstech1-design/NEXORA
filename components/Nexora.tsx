@@ -11,6 +11,8 @@ import { AUTO_MODEL, modelRole } from '../lib/model-roles';
 import { visualFrames } from '../lib/visual-attachments';
 import { Microphone, ReadAloud } from './Voice';
 import { defaults, type Attachment, type Conversation, type Message, type Preferences, type Workspace } from '../lib/types';
+import { authFetch } from '../lib/api';
+import { fitContext } from '../lib/context';
 import { translate } from '../lib/i18n';
 import { useCloudSync } from './useCloudSync';
 import { Intro } from './Intro';
@@ -193,8 +195,12 @@ export default function Nexora() {
         role: m.role, content: m.content + (m.attachments || []).map(f => '\n\n--- ' + f.name + ' ---\n' + f.content).join(''),
         visuals: visualsByMessage.get(m.id) || [],
       }));
-      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: payload, model: chosen, detail: prefs.detail, instructions: responseInstructions(prefs) + (spoken ? '\nModo de voz: você está conversando em voz alta. Responda em poucas frases, em linguagem falada, sem listas, tabelas, código ou emojis, a menos que peçam.' : '') }), signal: abort.signal });
+      const fitted = fitContext(payload, m => m.content.length);
+      if (fitted.tooBig) throw new Error('A mensagem é grande demais para ser processada. Divida o conteúdo.');
+      const response = await authFetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: fitted.kept, model: chosen, detail: prefs.detail, instructions: responseInstructions(prefs) + (spoken ? '\nModo de voz: você está conversando em voz alta. Responda em poucas frases, em linguagem falada, sem listas, tabelas, código ou emojis, a menos que peçam.' : '') }), signal: abort.signal });
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Falha na conexão com o provedor. Tente novamente.'); }
+      const omitted = fitted.omitted + Number(response.headers.get('X-Nexora-Omitted') || 0);
+      if (omitted) setNotice(omitted + ' mensagens antigas não foram enviadas ao modelo nesta resposta. O histórico completo continua salvo.');
       const usedModel = response.headers.get('X-Nexora-Model');
       if (usedModel) update(id, c => ({ ...c, messages: c.messages.map(m => m.id === answerId ? { ...m, modelUsed: usedModel } : m) }));
       if (!response.body) throw new Error('O provedor retornou uma resposta vazia.');
@@ -283,10 +289,10 @@ export default function Nexora() {
     if (dialog.kind === 'rename' && dialog.id && dialogValue.trim()) update(dialog.id, c => ({ ...c, title: dialogValue.trim().slice(0, 80), updatedAt: Date.now() }));
     if (dialog.kind === 'delete') {
       if (active === dialog.id) newChat();
-      if (dialog.id) clearCanvasData(dialog.id);
+      if (dialog.id) { clearCanvasData(dialog.id); account.forget([dialog.id], 'chat'); }
       setConversations(prev => prev.filter(c => c.id !== dialog.id));
     }
-    if (dialog.kind === 'clear') { conversations.forEach(c => clearCanvasData(c.id)); newChat(); setConversations([]); setSettings(false); }
+    if (dialog.kind === 'clear') { conversations.forEach(c => clearCanvasData(c.id)); account.forget(conversations.map(c => c.id), 'chat'); newChat(); setConversations([]); setSettings(false); }
     if (dialog.kind === 'edit' && current && dialogValue.trim()) {
       const index = current.messages.findIndex(m => m.id === dialog.messageId);
       if (index >= 0) {
@@ -314,7 +320,7 @@ export default function Nexora() {
     try {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data) || data.some(c => !c || typeof c.id !== 'string' || typeof c.title !== 'string' || !Array.isArray(c.messages) || c.messages.some((m: Message) => !m || !['user','assistant'].includes(m.role) || typeof m.content !== 'string'))) throw new Error();
-      setConversations(prev => [...prev, ...data.filter(c => !prev.some(p => p.id === c.id)).map(c => ({ ...c, createdAt: c.createdAt || Date.now(), updatedAt: c.updatedAt || Date.now(), pinned: !!c.pinned }))]);
+      setConversations(prev => [...prev, ...data.map(c => account.isDeleted(c.id) ? { ...c, id: uid() } : c).filter(c => !prev.some(p => p.id === c.id)).map(c => ({ ...c, createdAt: c.createdAt || Date.now(), updatedAt: c.updatedAt || Date.now(), pinned: !!c.pinned }))]);
       setNotice('Conversas importadas. Conversas existentes foram preservadas.');
     } catch { setNotice('Arquivo incompatível. Selecione uma exportação JSON da Nexora.'); }
   }
@@ -409,6 +415,7 @@ export default function Nexora() {
             </div>)}</div>)}
       </div>
       <div className="side-bottom">
+        <p className="side-label legal-links"><a href="/privacy">Privacidade</a> · <a href="/terms">Termos</a></p>
         <button className="google-login" disabled={account.busy} title={account.email ? 'Sair da conta ' + account.email : 'Entrar com Google'} onClick={() => { void (account.email ? account.signOut() : account.signIn()); }}>
           {account.email ? <LogOut size={17}/> : <LogIn size={17}/>}<span className="side-label">{account.email ? 'Sair da conta' : 'Entrar com Google'}</span>
         </button>
@@ -502,7 +509,7 @@ export default function Nexora() {
           <label>Nome<input value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} maxLength={40}/></label>
           <label>Descrição<input value={workspaceDesc} onChange={e => setWorkspaceDesc(e.target.value)} maxLength={120}/></label>
           <label>Cor<input type="color" value={workspaceColor} onChange={e => setWorkspaceColor(e.target.value)}/></label>
-          {workspaceDialog === 'edit' && <button className="danger" onClick={() => { if (!deleteWorkspace) { setDeleteWorkspace(true); return; } setWorkspaces(p => p.filter(w => w.id !== workspace)); setConversations(p => p.map(c => c.workspaceId === workspace ? { ...c, workspaceId: undefined } : c)); setWorkspace(null); setWorkspaceDialog(null); }}>{deleteWorkspace ? 'Confirmar exclusão do espaço' : 'Excluir espaço'}</button>}
+          {workspaceDialog === 'edit' && <button className="danger" onClick={() => { if (!deleteWorkspace) { setDeleteWorkspace(true); return; } if (workspace) account.forget([workspace], 'space'); setWorkspaces(p => p.filter(w => w.id !== workspace)); setConversations(p => p.map(c => c.workspaceId === workspace ? { ...c, workspaceId: undefined } : c)); setWorkspace(null); setWorkspaceDialog(null); }}>{deleteWorkspace ? 'Confirmar exclusão do espaço' : 'Excluir espaço'}</button>}
         </>}
         <div className="dialog-actions"><button className="secondary-button" onClick={() => setWorkspaceDialog(null)}>Cancelar</button><button className="primary-button" onClick={saveWorkspace}>Salvar</button></div>
       </div>

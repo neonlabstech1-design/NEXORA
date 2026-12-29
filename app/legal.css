@@ -1,0 +1,19 @@
+.legal { --bg:#101116; --card:#181920; --line:#2c2d39; --text:#f5f5fa; --muted:#b0b2c2; --accent:#a47bff; height:100dvh; overflow:auto; background:radial-gradient(900px 420px at 50% -10%, rgba(139,92,246,.16), transparent), var(--bg); color:var(--text); color-scheme:dark; font-family:'Geist Variable', system-ui, sans-serif; line-height:1.65; font-size:15px; }
+.legal a { color:var(--accent); }
+.legal header, .legal nav, .legal main { max-width:820px; margin:0 auto; padding-left:20px; padding-right:20px; }
+.legal header { display:flex; justify-content:space-between; align-items:center; padding-top:20px; letter-spacing:.14em; }
+.legal-back { display:inline-flex; gap:6px; align-items:center; text-decoration:none; letter-spacing:0; }
+.legal nav { display:flex; flex-wrap:wrap; gap:8px; padding-top:18px; }
+.legal nav a { display:inline-flex; gap:6px; align-items:center; padding:8px 12px; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--muted); font-size:13px; }
+.legal nav a[aria-current=page] { border-color:var(--accent); color:var(--text); background:rgba(139,92,246,.14); }
+.legal main { padding-top:26px; padding-bottom:48px; }
+.legal h1 { margin:0 0 6px; font-size:30px; letter-spacing:-.02em; }
+.legal h2 { margin:0 0 8px; font-size:17px; }
+.legal-intro, .legal footer, .legal small { color:var(--muted); }
+.legal-card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin:14px 0; overflow-wrap:anywhere; }
+.legal-card p, .legal-card ul { margin:8px 0; }
+.legal-draft { border:1px solid #9a7b2f; background:rgba(200,160,60,.1); border-radius:12px; padding:12px 14px; }
+.legal button, .legal input[type=text] { font:inherit; border-radius:10px; border:1px solid var(--line); background:#22232d; color:var(--text); padding:9px 14px; }
+.legal button { cursor:pointer; } .legal button:disabled { opacity:.5; cursor:default; }
+.legal button.danger { border-color:#a8434f; color:#ffb4bc; }
+.legal-row { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; } .legal-row input[type=text] { flex:1; min-width:180px; }

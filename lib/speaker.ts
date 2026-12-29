@@ -1,4 +1,5 @@
 /** Fila de fala: ElevenLabs, com a voz do navegador como reserva. */
+import { authFetch } from './api';
 let shared: AudioContext | undefined;
 
 /** Chame dentro de um toque/clique: celulares só liberam áudio assim. */
@@ -19,7 +20,7 @@ export function createSpeaker(options: SpeakerOptions) {
   let source: AudioBufferSourceNode | null = null;
 
   async function fetchAudio(text: string, signal: AbortSignal) {
-    const r = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+    const r = await authFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
       body: JSON.stringify({ text, voice: options.voice || undefined, speed: options.rate }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'ElevenLabs indisponível.');
     return shared!.decodeAudioData(await r.arrayBuffer());
