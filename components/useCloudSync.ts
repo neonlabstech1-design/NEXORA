@@ -7,6 +7,8 @@ import type { Conversation, Workspace } from '../lib/types';
 const chats = 'nexora.conversations.v1';
 const spaces = 'nexora.workspaces.v1';
 const marks = 'nexora.synced.v1';
+const graves = 'nexora.deleted.v1';
+type Graves = Record<string, { kind: 'chat' | 'space'; deletedAt: number; sent?: boolean }>;
 
 // O Firebase só é baixado quando está configurado, para não pesar o primeiro carregamento.
 const configured = !!process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
@@ -40,6 +42,32 @@ export function useCloudSync({ ready, generating, conversations, workspaces, set
   latest.current = { conversations, workspaces, onSwitch, onNotice };
   const synced = useRef<{ chats: Synced; spaces: Synced }>({ chats: {}, spaces: {} });
   const queue = useRef(Promise.resolve());
+  const [deletions, setDeletions] = useState(0);
+  // Gravado na hora, antes de qualquer envio: sobrevive a recarregar e a ficar offline.
+  function forget(ids: string[], kind: 'chat' | 'space') {
+    if (!owner) return;
+    const all = read<Graves>(graves + '.' + owner, {});
+    for (const id of ids) all[id] = { kind, deletedAt: Date.now() };
+    try { localStorage.setItem(graves + '.' + owner, JSON.stringify(all)); } catch { onNotice('Sem espaço no navegador para registrar a exclusão.'); }
+    setDeletions(n => n + 1);
+  }
+  const isDeleted = (id: string) => !!owner && id in read<Graves>(graves + '.' + owner, {});
+  // Junta as exclusões deste aparelho com as da nuvem e envia o que falta.
+  async function syncGraves(c: Cloud, uid: string) {
+    const db = c.db!;
+    const local = read<Graves>(graves + '.' + uid, {});
+    for (const t of await c.data.loadTombstones(db, uid)) local[t.id] = { kind: t.kind, deletedAt: t.deletedAt, sent: true };
+    const keep = () => { try { localStorage.setItem(graves + '.' + uid, JSON.stringify({ ...read<Graves>(graves + '.' + uid, {}), ...local })); } catch {} };
+    keep();
+    for (const [id, g] of Object.entries(local)) {
+      if (g.sent) continue;
+      // Marca primeiro e apaga depois: se cair no meio, a conversa continua excluída.
+      await c.data.saveTombstone(db, uid, { id, kind: g.kind, deletedAt: g.deletedAt });
+      if (g.kind === 'chat') await c.data.deleteConversation(db, uid, id); else await c.data.deleteWorkspaceDocument(db, uid, id);
+      g.sent = true; keep();
+    }
+    return new Set(Object.keys(local));
+  }
 
   useEffect(() => {
     if (!configured) return;
@@ -88,10 +116,10 @@ export function useCloudSync({ ready, generating, conversations, workspaces, set
     const { loadConversations, loadWorkspaces } = cloud.data;
     let cancelled = false;
     setStatus('Carregando histórico…');
-    Promise.all([loadConversations(db, owner), loadWorkspaces(db, owner)]).then(([cloudChats, cloudSpaces]) => {
+    syncGraves(cloud, owner).then(async gone => [gone, await loadConversations(db, owner), await loadWorkspaces(db, owner)] as const).then(([gone, cloudChats, cloudSpaces]) => {
       if (cancelled) return;
-      const a = merge(latest.current.conversations, cloudChats, synced.current.chats);
-      const b = merge(latest.current.workspaces, cloudSpaces, synced.current.spaces);
+      const a = merge(latest.current.conversations, cloudChats, synced.current.chats, gone);
+      const b = merge(latest.current.workspaces, cloudSpaces, synced.current.spaces, gone);
       synced.current = { chats: a.synced, spaces: b.synced };
       setConversations(a.items);
       setWorkspaces(b.items);
@@ -110,31 +138,30 @@ export function useCloudSync({ ready, generating, conversations, workspaces, set
   useEffect(() => {
     const db = cloud?.db;
     if (!owner || !db || !loaded || generating) return;
-    const { deleteConversation, deleteWorkspaceDocument, saveConversation, saveWorkspace } = cloud.data;
+    const { saveConversation, saveWorkspace } = cloud.data;
     const uid = owner;
     const timer = setTimeout(() => {
       queue.current = queue.current.then(async () => {
         const mine = synced.current;
         const keep = () => { try { localStorage.setItem(marks + '.' + uid, JSON.stringify(mine)); } catch {} };
         try {
+          const gone = await syncGraves(cloud, uid);
+          for (const id of gone) { delete mine.chats[id]; delete mine.spaces[id]; }
+          keep();
+          // Excluído em outro aparelho: sai da tela e não é regravado.
+          if (conversations.some(c => gone.has(c.id))) setConversations(p => p.filter(c => !gone.has(c.id)));
+          if (workspaces.some(w => gone.has(w.id))) setWorkspaces(p => p.filter(w => !gone.has(w.id)));
           for (const w of workspaces) {
+            if (gone.has(w.id)) continue;
             const next = signature(w);
             if (mine.spaces[w.id] === next) continue;
             await saveWorkspace(db, uid, w); mine.spaces[w.id] = next; keep();
           }
           for (const c of conversations) {
             const next = signature(c);
-            if (c.temporary || mine.chats[c.id] === next) continue;
+            if (gone.has(c.id) || c.temporary || mine.chats[c.id] === next) continue;
             setStatus('Sincronizando…');
             await saveConversation(db, uid, c); mine.chats[c.id] = next; keep();
-          }
-          for (const id of Object.keys(mine.chats)) {
-            if (conversations.some(c => c.id === id)) continue;
-            await deleteConversation(db, uid, id); delete mine.chats[id]; keep();
-          }
-          for (const id of Object.keys(mine.spaces)) {
-            if (workspaces.some(w => w.id === id)) continue;
-            await deleteWorkspaceDocument(db, uid, id); delete mine.spaces[id]; keep();
           }
           setStatus('Sincronizado');
         } catch (error) {
@@ -145,7 +172,7 @@ export function useCloudSync({ ready, generating, conversations, workspaces, set
       });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [cloud, owner, loaded, generating, conversations, workspaces]);
+  }, [cloud, owner, loaded, generating, conversations, workspaces, deletions, retry]);
 
   async function signIn() {
     // Sem esperas antes do popup, senão o navegador o bloqueia.
@@ -164,5 +191,5 @@ export function useCloudSync({ ready, generating, conversations, workspaces, set
     if (cloud?.auth) await cloud.sdk.signOut(cloud.auth).catch(() => onNotice('Não foi possível sair. Tente novamente.'));
   }
 
-  return { suffix: owner ? '.' + owner : '', email: owner ? user?.email || '' : '', name: owner ? user?.displayName || '' : '', photo: owner ? user?.photoURL || '' : '', status, busy, signIn, signOut };
+  return { forget, isDeleted, suffix: owner ? '.' + owner : '', email: owner ? user?.email || '' : '', name: owner ? user?.displayName || '' : '', photo: owner ? user?.photoURL || '' : '', status, busy, signIn, signOut };
 }

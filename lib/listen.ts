@@ -1,8 +1,10 @@
 /** Microfone para celulares: grava cada fala e transcreve no servidor. */
+import { authFetch, signedIn } from './api';
 export const isAndroid = () => /android/i.test(navigator.userAgent);
 
 export async function canRecord() {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return false;
+  if (!await signedIn()) return false;
   try { return !!(await (await fetch('/api/transcribe', { cache: 'no-store' })).json()).configured; } catch { return false; }
 }
 
@@ -23,7 +25,7 @@ export async function askMicrophone() {
 }
 
 export async function transcribe(audio: Blob, language: string) {
-  const r = await fetch('/api/transcribe?lang=' + language, { method: 'POST', headers: { 'Content-Type': audio.type || 'audio/webm' }, body: audio });
+  const r = await authFetch('/api/transcribe?lang=' + language, { method: 'POST', headers: { 'Content-Type': audio.type || 'audio/webm' }, body: audio });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || 'Não foi possível transcrever.');
   return String(data.text || '').replace(/\([^)]*\)/g, '').trim();

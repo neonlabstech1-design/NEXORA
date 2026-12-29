@@ -10,11 +10,13 @@ export function signature(value: unknown) {
   return text.length + ':' + (hash >>> 0).toString(36);
 }
 
-export function merge<T extends Item>(local: T[], cloud: T[], synced: Synced): { items: T[]; synced: Synced } {
-  const remote = new Map(cloud.map(c => [c.id, c]));
+/** `deleted`: ids excluídos (tombstones). Exclusão vence cópia antiga ou editada offline. */
+export function merge<T extends Item>(local: T[], cloud: T[], synced: Synced, deleted: ReadonlySet<string> = new Set()): { items: T[]; synced: Synced } {
+  const remote = new Map(cloud.filter(c => !deleted.has(c.id)).map(c => [c.id, c]));
   const items: T[] = [];
   const next: Synced = {};
   for (const item of local) {
+    if (deleted.has(item.id)) continue;
     const other = remote.get(item.id);
     remote.delete(item.id);
     if (item.temporary) { items.push(item); continue; }

@@ -17,6 +17,11 @@ async function provider() {
 function json(res, status, data) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 http.createServer(async (req, res) => {
   if (req.url === '/' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); return; }
+  // Só o próprio painel: barra outros sites e DNS rebinding.
+  const port = process.env.ADMIN_PORT || 3001;
+  const hosts = ['127.0.0.1:' + port, 'localhost:' + port];
+  if (!hosts.includes(req.headers.host) || (req.method === 'POST' && (!String(req.headers['content-type']).startsWith('application/json') || (req.headers.origin && !hosts.includes(req.headers.origin.replace('http://', ''))))))
+    return json(res, 403, { error: 'Acesso recusado.' });
   try {
     if (req.url === '/api/dashboard' && req.method === 'GET') {
       const [data, service] = await Promise.all([getDashboard(), provider()]);

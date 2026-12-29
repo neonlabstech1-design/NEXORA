@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Pause, Play } from 'lucide-react';
+import { authFetch } from '../lib/api';
 import type { Preferences } from '../lib/types';
 import { askMicrophone, canRecord, isAndroid, microphoneError, recordUtterances, transcribe } from '../lib/listen';
 type Recognition = {
@@ -78,7 +79,7 @@ export function ReadAloud({ text, prefs, onNotice, label, autoPlay }: { text: st
       if (index >= chunks.length) { setState('idle'); return; }
       setState('loading');
       try {
-        const response = await fetch('/api/voice', {
+        const response = await authFetch('/api/voice', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: chunks[index], voice: prefs.voice || undefined, speed: prefs.rate || 1 }),
           signal: controller.signal,

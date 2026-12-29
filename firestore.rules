@@ -1,9 +1,52 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada conta só lê e grava os próprios dados.
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    // Tudo que não está listado é negado. Planos, saldos e cotas não existem no Firestore do cliente.
+    match /users/{userId} {
+      function owner() { return request.auth != null && request.auth.uid == userId; }
+      function data() { return request.resource.data; }
+      function only(keys) { return data().keys().hasOnly(keys); }
+      function str(v, max) { return v is string && v.size() <= max; }
+
+      match /conversations/{conversationId} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && only(['id','title','createdAt','updatedAt','messageIds','pinned','model','archived','temporary','workspaceId'])
+          && str(data().title, 200) && data().messageIds is list && data().messageIds.size() <= 20000;
+
+        match /messages/{messageId} {
+          allow read, delete: if owner();
+          allow create, update: if owner()
+            && only(['id','role','content','error','rating','usage','versions','versionIndex','modelUsed','position','attachmentIds'])
+            && data().role in ['user','assistant'] && str(data().content, 900000);
+
+          match /attachments/{attachmentId} {
+            allow read, delete: if owner();
+            allow create, update: if owner()
+              && only(['id','name','type','size','content','frameCount']) && str(data().name, 500);
+
+            match /frames/{frameId} {
+              allow read, delete: if owner();
+              allow create, update: if owner() && only(['index','image']) && str(data().image, 300000);
+            }
+          }
+        }
+      }
+      match /workspaces/{id} {
+        allow read, delete: if owner();
+        allow create, update: if owner() && only(['id','name','description','color'])
+          && str(data().name, 200) && str(data().description, 5000) && str(data().color, 40);
+      }
+      match /preferences/{id} {
+        allow read, delete: if owner();
+        allow create, update: if owner() && id == 'main' && only(['value','updatedAt']);
+      }
+      // Marcas de exclusão. Só o dono apaga, ao excluir a conta.
+      match /tombstones/{id} {
+        allow read, delete: if owner();
+        allow create, update: if owner() && only(['id','kind','deletedAt'])
+          && data().id == id && data().kind in ['chat','space'] && data().deletedAt is int;
+      }
     }
   }
 }

@@ -16,3 +16,17 @@ assert.equal(merge([{ ...a, updatedAt: 2 }], [{ ...a, updatedAt: 3 }], sync).ite
 // Só na nuvem.
 assert.deepEqual(merge([], [a], {}).items, [a]);
 console.log('Sincronização: mesclagem verificada.');
+
+// Exclusão sincronizada (tombstones)
+{
+  const assert = (await import('node:assert/strict')).default;
+  const { merge, signature } = await import('../lib/sync-merge.ts');
+  const chat = { id: 'x', updatedAt: 1 }, edited = { id: 'x', updatedAt: 9, title: 'editada offline' }, keep = { id: 'y', updatedAt: 1 };
+  const gone = new Set(['x']);
+  const ids = r => r.items.map(i => i.id);
+  assert.deepEqual(ids(merge([], [chat, keep], { x: signature(chat) }, gone)), ['y'], 'recarregar a página');
+  assert.deepEqual(ids(merge([chat], [chat, keep], { x: signature(chat) }, gone)), ['y'], 'outro aparelho com cópia');
+  assert.deepEqual(ids(merge([edited], [keep], { x: signature(chat) }, gone)), ['y'], 'reconectar com edição offline');
+  assert.deepEqual(ids(merge([chat], [keep], {}, new Set())), ['x', 'y'], 'sem exclusão nada é perdido');
+  console.log('Exclusão sincronizada: verificada.');
+}

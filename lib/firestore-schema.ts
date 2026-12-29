@@ -25,6 +25,7 @@ export function neonPaths(userId: string) {
     user,
     preferences: user + '/preferences/main',
     workspace: (id: string) => user + '/workspaces/' + segment(id),
+    tombstone: (id: string) => user + '/tombstones/' + segment(id),
     conversation,
     message,
     attachment: (conversationId: string, messageId: string, id: string) =>

@@ -1,12 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'node:crypto';
+import { NextResponse } from 'next/server';
 import { providerConfig, discoverModels } from '../../../lib/provider';
 import { getSettings } from '../../../lib/platform-store.mjs';
 export const dynamic = 'force-dynamic';
-export async function GET(request: NextRequest) {
+export async function GET() {
   const config = providerConfig();
   const { key } = config;
-  const client = request.cookies.get('nexora-client')?.value || randomUUID();
   let result = { configured: !!key, models: [] as string[], visionModels: [] as string[], defaultModel: '', unavailable: false };
   if (key) {
     try {
@@ -14,7 +12,6 @@ export async function GET(request: NextRequest) {
       result = { configured: true, models: selected, visionModels, defaultModel: selected.includes(settings.defaultModel) ? settings.defaultModel : selected[0] || '', unavailable: !selected.length };
     } catch { result.unavailable = true; }
   }
-  const response = NextResponse.json({ ...result, client });
-  if (!request.cookies.get('nexora-client')) response.cookies.set('nexora-client', client, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' && !!process.env.VERCEL, maxAge: 31536000, path: '/' });
-  return response;
+  // Somente leitura e público: não cria identidade nem consome recurso pago.
+  return NextResponse.json(result);
 }
