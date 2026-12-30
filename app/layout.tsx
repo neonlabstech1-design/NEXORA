@@ -3,6 +3,7 @@ import '@fontsource-variable/geist';
 import './globals.css';
 import './glass.css';
 import './premium.css';
+import './settings.css';
 export const metadata: Metadata = {
   title: 'Nexora AI — Espaço de conversa',
   description: 'Seu espaço de conversa com a Nexora AI.',
