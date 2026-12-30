@@ -20,7 +20,7 @@ export async function requestCompletion(config: Config, model: string, messages:
       const response = await fetch(config.base + '/chat/completions', {
         method: 'POST', headers: { Authorization: 'Bearer ' + config.key, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: candidate, stream: true, max_tokens: Number(process.env.CHAT_MAX_OUTPUT_TOKENS) || 2048,
+          model: candidate, stream: true, max_tokens: Number(process.env.CHAT_MAX_OUTPUT_TOKENS) || 8192,
           ...(!config.router && process.env.OPENAI_STREAM_USAGE !== 'false' ? { stream_options: { include_usage: true } } : {}),
           messages,
         }),
