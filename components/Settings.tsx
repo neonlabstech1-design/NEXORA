@@ -21,6 +21,13 @@ const sections = [
   ['Atalhos', Keyboard, 'Comandos de teclado'],
   ['Dados', Database, 'Exportar, importar e limpar'],
 ] as const;
+const groups = [
+  ['Geral', ['Aparência', 'Acessibilidade', 'Atalhos']],
+  ['Inteligência artificial', ['Personalidade', 'Modelos', 'Memória']],
+  ['Uso', ['Conversas', 'Voz', 'Arquivos']],
+  ['Privacidade', ['Dados']],
+] as const;
+const swatches: Record<string, string> = { dark: '#14151c', light: '#f4f4f8', system: 'linear-gradient(115deg,#f4f4f8 50%,#14151c 50%)', eclipse: 'linear-gradient(135deg,#050507,#241b3d)', aurora: 'linear-gradient(135deg,#0d2b2e,#3b2a6b)', obsidian: 'linear-gradient(135deg,#0b0b0d,#26262c)' };
 export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear, configured, models, model, onModel, initialTab }: {
   prefs: Preferences; onChange: (p: Preferences) => void; onClose: () => void; onExport: () => void;
   onImport: () => void; onClear: () => void; configured: boolean | null; models: string[]; model: string; onModel: (m: string) => void; initialTab?: string;
@@ -43,20 +50,28 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
   }, [tab]);
   const update = (p: Partial<Preferences>) => onChange({ ...prefs, ...p });
   const t = (s: string) => translate(prefs.language, s);
+  const current = sections.find(s => s[0] === tab) || sections[0];
+  const CurrentIcon = current[1];
+  const found = sections.filter(([name,, desc]) => (name + ' ' + desc).toLowerCase().includes(search.toLowerCase()));
   const check = (label: string, value: boolean, set: (v: boolean) => void) => <label className="setting-row"><span>{label}</span><input type="checkbox" checked={value} onChange={e => set(e.target.checked)}/></label>;
   return <Modal title={t('Configurações')} onClose={onClose} wide>
-    <div className={'settings-layout' + (mobilePage ? ' detail-open' : '')}>
+    <div className={'settings-layout settings-v2' + (mobilePage ? ' detail-open' : '')}>
       <nav className="settings-nav"><div className="settings-search"><Search size={16}/><input placeholder="Pesquisar configurações" value={search} onChange={e => setSearch(e.target.value)}/></div>
-        {sections.filter(([name,,desc]) => (name+' '+desc).toLowerCase().includes(search.toLowerCase())).map(([name,Icon]) =>
-          <button key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMobilePage(true); }}><Icon size={17}/>{t(name)}</button>)}
+        {groups.map(([group, names]) => {
+          const items = found.filter(([name]) => (names as readonly string[]).includes(name));
+          return !!items.length && <div key={group} style={{ display: 'contents' }}><span className="settings-group">{t(group)}</span>
+            {items.map(([name, Icon]) => <button key={name} aria-current={tab === name ? 'page' : undefined} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMobilePage(true); setConfirm(false); }}><Icon size={17}/>{t(name)}</button>)}</div>;
+        })}
+        {!found.length && <p className="settings-group">Nada encontrado</p>}
       </nav>
       <div className="settings-panel">
         <button className="settings-back" onClick={() => setMobilePage(false)}><ArrowLeft size={16}/> Configurações</button>
-        <h3>{t(tab)}</h3><p>{sections.find(s => s[0] === tab)?.[2]}</p>
+        <header className="settings-head"><span><CurrentIcon size={21}/></span><div><h3>{t(tab)}</h3><p>{current[2]}</p></div></header>
+        <div className="settings-content" key={tab}>
         {tab === 'Aparência' && <>
           <label>Nome para saudação<input value={prefs.name || ''} maxLength={40} placeholder="Opcional" onChange={e => update({ name:e.target.value })}/></label>
           <div className="theme-options">{([['dark','Escuro'],['light','Claro'],['system','Sistema'],['eclipse','Eclipse'],['aurora','Aurora'],['obsidian','Obsidiana']] as const).map(([v,label]) =>
-            <button key={v} className={prefs.theme === v ? 'theme-option selected' : 'theme-option'} onClick={() => update({ theme: v })}>{t(label)}</button>)}</div>
+            <button key={v} className={prefs.theme === v ? 'theme-option selected' : 'theme-option'} aria-pressed={prefs.theme === v} onClick={() => update({ theme: v })}><i style={{ '--swatch': swatches[v], background: swatches[v] } as React.CSSProperties}/>{t(label)}</button>)}</div>
           <label className="setting-row">Cor de destaque<input type="color" value={prefs.accent || '#8b5cf6'} onChange={e => update({ accent: e.target.value })}/></label>
           <label className="setting-row">Tamanho da fonte<input type="range" min="13" max="22" value={prefs.fontSize || 15} onChange={e => update({ fontSize: +e.target.value })}/></label>
           {check('Mensagens compactas', !!prefs.compact, v => update({ compact:v }))}
@@ -120,6 +135,7 @@ export function Settings({ prefs, onChange, onClose, onExport, onImport, onClear
           <button className="setting-action danger" onClick={onClear}>Excluir histórico</button>
           <button className="setting-action" onClick={() => { if(confirm) { onChange(defaults); setConfirm(false); } else setConfirm(true); }}>{confirm ? 'Confirmar restauração' : 'Restaurar preferências padrão'}</button>
         </>}
+        </div>
       </div>
     </div>
   </Modal>;
